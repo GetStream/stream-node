@@ -132,6 +132,20 @@ describe('creating tokens', () => {
         ).toThrow(/server/);
       }
     });
+
+    it('should not let custom claims override the user ID', () => {
+      const token = client.generateUserToken({
+        user_id: userId,
+        USER_ID: '',
+        ['u\u017Fer_id']: '',
+        role: 'admin',
+      });
+      const decodedToken = jwt.verify(token, secret) as any;
+
+      expect(decodedToken.user_id).toBe(userId);
+      expect(decodedToken.role).toBe('admin');
+      expect(Object.keys(decodedToken).at(-1)).toBe('user_id');
+    });
   });
 
   describe('call token', () => {

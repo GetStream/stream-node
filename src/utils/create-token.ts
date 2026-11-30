@@ -35,7 +35,19 @@ export function JWTUserToken(
   if (payload.iat) {
     opts.noTimestamp = false;
   }
-  return jwt.sign(payload, apiSecret, opts);
+
+  // Custom claims first and user_id last, so no custom claim can override it.
+  const { user_id, iat, exp, ...customClaims } = payload;
+  const claims: Record<string, unknown> = { ...customClaims };
+  if (iat !== undefined) {
+    claims.iat = iat;
+  }
+  if (exp !== undefined) {
+    claims.exp = exp;
+  }
+  claims.user_id = user_id;
+
+  return jwt.sign(claims, apiSecret, opts);
 }
 
 export function JWTServerToken(

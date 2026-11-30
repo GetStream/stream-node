@@ -133,8 +133,9 @@ export class StreamClient extends CommonApi {
    * - exp - when the token expires, unix timestamp in seconds
    * - iat - issued at date of the token, unix timestamp in seconds, by default it's now
    *
-   * Any other property is added to the token as a custom claim. `user_id` must be a
-   * non-empty string and the reserved `server` claim is rejected.
+   * Any other property is added to the token as a custom claim. Custom claims cannot
+   * override the user ID. `user_id` must be a non-empty string and the reserved `server`
+   * claim is rejected.
    */
   generateUserToken = (
     payload: {
