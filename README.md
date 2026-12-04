@@ -7,6 +7,31 @@
 - [Register](https://getstream.io/chat/trial/) to get an API key for Stream
 - [Docs](https://getstream.io/video/docs/api/)
 
+## Current version
+
+**0.9** is the current version of `@stream-io/node-sdk`. Until 1.0, a minor release can contain breaking changes. The latest release is on the [releases page](https://github.com/GetStream/stream-node/releases). Docs: [Chat](https://getstream.io/chat/docs/node/), [Video](https://getstream.io/video/docs/api/), [Feeds](https://getstream.io/activity-feeds/docs/node/) and [Moderation](https://getstream.io/moderation/docs/node/).
+
+## Build with AI coding agents
+
+Stream's [agent skills](https://getstream.io/agent-skills/docs/installation/) give AI coding agents such as Claude Code, Cursor and Codex current knowledge of Stream's SDKs and docs. Install the Stream CLI and the skills:
+
+```bash
+curl -fsSL https://getstream.io/cli.sh | bash
+getstream init
+```
+
+Then ask the `/stream` skill, for example:
+
+```
+/stream how do I create a user token with the Node.js SDK?
+```
+
+To let your agent look up Stream API endpoints and query your Stream apps, add [Stream's MCP server](https://getstream.io/cli/docs/mcp/). In Claude Code:
+
+```bash
+claude mcp add --transport http stream https://mcp.getstream.io/mcp
+```
+
 ## Package requirements
 
 The package is tested against these environments:
