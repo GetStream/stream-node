@@ -32,6 +32,28 @@ To let your agent look up Stream API endpoints and query your Stream apps, add [
 claude mcp add --transport http stream https://mcp.getstream.io/mcp
 ```
 
+## Moderate content
+
+Stream Moderation works on its own: it checks text, images, audio and video from any app, and does not need Stream Chat.
+
+```ts
+import { StreamClient } from "@stream-io/node-sdk";
+
+const client = new StreamClient("YOUR_API_KEY", "YOUR_API_SECRET");
+
+const response = await client.moderation.check({
+  entity_type: "comment", // your own content type; the "stream:" prefix is reserved
+  entity_id: "comment-123",
+  entity_creator_id: "user-456",
+  moderation_payload: { texts: ["Selling a bike, pickup in the city"] },
+  config_key: "my_policy", // a moderation policy from the dashboard or upsertConfig
+});
+
+console.log(response.recommended_action); // "keep", "flag" or "remove"
+```
+
+Act on `recommended_action` in your app: publish on `keep`, publish and review on `flag`, don't publish on `remove`. Flagged and removed content also goes to the review queue. See [Getting started](https://getstream.io/moderation/docs/node/) and the [Check docs](https://getstream.io/moderation/docs/node/content-moderation/check/).
+
 ## Package requirements
 
 The package is tested against these environments:
@@ -42,7 +64,7 @@ The package is tested against these environments:
 
 ## What is Stream?
 
-Stream allows developers to rapidly deploy scalable feeds, chat messaging and video with an industry leading 99.999% uptime SLA guarantee.
+Stream allows developers to rapidly deploy scalable feeds, chat messaging, video and content moderation with an industry leading 99.999% uptime SLA guarantee.
 
 Stream provides UI components and state handling that make it easy to build video calling for your app. All calls run on Stream's network of edge servers around the world, ensuring optimal latency and reliability.
 
