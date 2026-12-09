@@ -1,7 +1,21 @@
 {
   "name": "@stream-io/node-sdk",
   "version": "0.9.8",
-  "description": "",
+  "description": "Official Node.js server-side SDK for Stream: Chat, Video, Activity Feeds and Moderation APIs",
+  "keywords": [
+    "stream",
+    "getstream",
+    "chat",
+    "video",
+    "video-calling",
+    "activity-feeds",
+    "feeds",
+    "moderation",
+    "content-moderation",
+    "trust-and-safety",
+    "server-side",
+    "sdk"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
