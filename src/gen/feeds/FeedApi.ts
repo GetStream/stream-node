@@ -12,6 +12,8 @@ import {
   MarkActivityRequest,
   PinActivityRequest,
   PinActivityResponse,
+  QueryFeedBansRequest,
+  QueryFeedBansResponse,
   QueryFeedMembersRequest,
   QueryFeedMembersResponse,
   QueryPinnedActivitiesRequest,
@@ -93,6 +95,16 @@ export class FeedApi {
     request: PinActivityRequest & { activity_id: string },
   ): Promise<StreamResponse<PinActivityResponse>> {
     return this.feedsApi.pinActivity({
+      feed_id: this.id,
+      feed_group_id: this.group,
+      ...request,
+    });
+  }
+
+  queryFeedBans(
+    request?: QueryFeedBansRequest,
+  ): Promise<StreamResponse<QueryFeedBansResponse>> {
+    return this.feedsApi.queryFeedBans({
       feed_id: this.id,
       feed_group_id: this.group,
       ...request,

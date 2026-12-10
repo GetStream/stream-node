@@ -92,6 +92,7 @@ export interface AIVideoConfigRequest {
   ocr_severity_rules?: Array<BodyguardRule>;
   rules?: Array<AWSRekognitionRule>;
   audio_config?: AIAudioConfigRequest;
+  keyframe_config?: KeyframeConfigRequest;
 }
 
 export interface AIVideoConfigResponse {
@@ -101,6 +102,7 @@ export interface AIVideoConfigResponse {
   ocr_rules?: Array<OCRRule>;
   ocr_severity_rules?: Array<BodyguardRule>;
   audio_config?: AIAudioConfigResponse;
+  keyframe_config?: KeyframeConfigResponse;
 }
 
 export interface APIError {
@@ -420,6 +422,10 @@ export interface ActivityFeedbackRequest {
    * Whether to hide this activity
    */
   hide?: boolean;
+  /**
+   * From the feed response; attributes the hide to the feed's view
+   */
+  request_id?: string;
   /**
    * Whether to show less content like this
    */
@@ -1431,7 +1437,7 @@ export interface AddCommentResponse {
 
 export interface AddCommentsBatchRequest {
   /**
-   * List of comments to add
+   * List of comments to add (max 100)
    */
   comments: Array<AddCommentRequest>;
 }
@@ -2063,6 +2069,10 @@ export interface AppResponseFields {
   custom_action_handler_url: string;
   disable_auth_checks: boolean;
   disable_permissions_checks: boolean;
+  /**
+   * Whether outbound webhook payloads (HTTP, SQS, SNS and Pub/Sub) are gzip-compressed.
+   */
+  enable_hook_payload_compression: boolean;
   enforce_unique_usernames: string;
   feed_audit_logs_enabled: boolean;
   guest_user_creation_disabled: boolean;
@@ -2074,6 +2084,10 @@ export interface AppResponseFields {
   member_custom_on_typing_events_enabled: boolean;
   moderation_audio_call_moderation_enabled: boolean;
   moderation_enabled: boolean;
+  /**
+   * @deprecated
+   * The app's stored keyframe video moderation setting. Deprecated: no longer affects video moderation; keyframe runs wherever the shard has a keyframe worker, AWS Rekognition elsewhere
+   */
   moderation_keyframe_video_enabled: boolean;
   moderation_llm_configurability_enabled: boolean;
   moderation_multitenant_blocklist_enabled: boolean;
@@ -2138,6 +2152,10 @@ export interface AppResponseFields {
    * The app's message marks policy: the mark types it defines or overrides, and the privacy switch. The channel type's mark_types says which of them are on in its channels.
    */
   message_marks?: MessageMarksConfig;
+  /**
+   * The app's message schema settings: how strictly messages and reactions are checked, and the JSON Schemas they are checked against.
+   */
+  message_schema?: MessageSchemaSettings;
   moderation_dashboard_preferences?: ModerationDashboardPreferences;
 }
 
@@ -2468,9 +2486,13 @@ export interface Attachment {
 
 export interface AttachmentTranscriptResponse {
   /**
-   * Why the recording could not be transcribed: unsupported_format, too_large, blocked_url, fetch_failed or invalid_response
+   * Why the recording could not be transcribed: too_large, unsupported_format or unavailable. Treat unknown values as unavailable
    */
   error?: string;
+  /**
+   * pending while the recording is queued for transcription, then completed (with text) or failed (with error). Transcripts stored before the status existed have none
+   */
+  status?: string;
   /**
    * Transcribed text of the recording
    */
@@ -2493,6 +2515,7 @@ export interface Audience {
   retention_at_90pct_mark?: number;
   retention_at_midpoint?: number;
   shape?: string;
+  concurrency_max_by_5min?: ConcurrencyBuckets;
 }
 
 export type AudioDefaultDevice = 'speaker' | 'earpiece';
@@ -2537,6 +2560,13 @@ export interface AudioSettingsResponse {
   redundant_coding_enabled: boolean;
   speaker_default_on: boolean;
   noise_cancellation?: NoiseCancellationSettings;
+}
+
+export interface AutoTranslationConfig {
+  /**
+   * How auto translation picks target languages from the languages of the channel's members
+   */
+  detect_member_languages?: DetectMemberLanguagesConfig;
 }
 
 export interface AutomodDetailsResponse {
@@ -2719,6 +2749,10 @@ export interface BanRequest {
    */
   channel_cid?: string;
   /**
+   * Ban the user from every channel of this type, including channels they join later. Cannot be combined with channel_cid, ip_ban, ban_from_future_channels, delete_messages or delete_reactions
+   */
+  channel_type?: string;
+  /**
    * How a ban or user deletion treats the user's messages.
    */
   delete_messages?: DeleteMessages;
@@ -2726,6 +2760,10 @@ export interface BanRequest {
    * Whether to delete reactions by the banned user on other users' messages
    */
   delete_reactions?: boolean;
+  /**
+   * Feed where the ban applies, in group:id format. Cannot be combined with channel scope, shadow, IP bans or message/reaction deletion.
+   */
+  feed_fid?: string;
   /**
    * Whether to ban the user's IP address
    */
@@ -2831,6 +2869,21 @@ export interface BatchQueryCommentReactionsResponse {
   reactions: Array<FeedsReactionResponse>;
   next?: string;
   prev?: string;
+}
+
+export interface BindIngressStreamKeyRequest {
+  /**
+   * ID of the call
+   */
+  call_id: string;
+  /**
+   * Type of the call
+   */
+  call_type: string;
+}
+
+export interface BindIngressStreamKeyResponse {
+  duration: string;
 }
 
 export interface BlendArrangeConfig {
@@ -3183,6 +3236,10 @@ export interface BroadcastDailyRollup {
   day: string;
   dead_air_s: number;
   hours_watched: number;
+  /**
+   * @deprecated
+   * Number of the day's interruption incidents, host-side restarts included. Deprecated: Use delivery_incident_windows and source_incident_windows, which split this count in two.
+   */
   incident_windows: number;
   max_peak_concurrent_viewers: number;
   note: string;
@@ -3190,7 +3247,21 @@ export interface BroadcastDailyRollup {
   source_drops: number;
   unique_viewers_sum: number;
   top_broadcasts: Array<TopBroadcast>;
+  /**
+   * @deprecated
+   */
   poor_viewers_by_cause: PoorByCause;
+  broadcasts_with_screenshare?: number;
+  /**
+   * Number of the day's quality.delivery_incidents.
+   */
+  delivery_incident_windows?: number;
+  /**
+   * Number of the day's quality.source_incidents.
+   */
+  source_incident_windows?: number;
+  received_resolution?: RollupReceivedResolution;
+  unstable_viewers_by_cause?: UnstableByCause;
 }
 
 export interface BroadcastDigest {
@@ -3199,11 +3270,16 @@ export interface BroadcastDigest {
   broadcast: BroadcastInfo;
   coverage: Coverage;
   joins: Joins;
+  /**
+   * @deprecated
+   */
   poor_tail: PoorTail;
   quality: Quality;
   segments: Segments;
   source: SourceHealth;
   viewers: ViewerBehavior;
+  received_resolution?: ReceivedResolution;
+  unstable_tail?: UnstableTail;
 }
 
 export interface BroadcastInfo {
@@ -3223,8 +3299,16 @@ export interface BroadcastSegment {
   sessions: number;
   avg_quality_score?: number;
   p5_quality_score?: number;
+  /**
+   * @deprecated
+   * Share of the bucket's scored connections under 70. Deprecated: Use unstable_pct, the same value.
+   */
   poor_pct?: number;
   share_pct?: number;
+  /**
+   * Share of the bucket's scored connections under 70 (below grade B).
+   */
+  unstable_pct?: number;
   watch_share_pct?: number;
 }
 
@@ -3255,6 +3339,68 @@ export interface BroadcastSettingsResponse {
 export interface BrowserDataResponse {
   name?: string;
   version?: string;
+}
+
+export interface BudgetStatusResponse {
+  /**
+   * Whether exhausting the budget rejects requests with HTTP 429. False when the budget is only measured, or while enforcement is temporarily suspended
+   */
+  enforced: boolean;
+  /**
+   * Database time in milliseconds the endpoint may use per sliding window
+   */
+  limit_ms: number;
+  /**
+   * Database time in milliseconds left in the current sliding window, never negative
+   */
+  remaining_ms: number;
+  /**
+   * The Unix timestamp at which all usage currently in the window will have expired, if no new usage is added. The current time when no usage is recorded in the window. Can be in the future while used_ms is 0, when earlier usage was refunded
+   */
+  reset: number;
+  /**
+   * Database time in milliseconds used in the current sliding window, including requests still in flight
+   */
+  used_ms: number;
+  /**
+   * Length of the sliding window in seconds
+   */
+  window_seconds: number;
+}
+
+export interface BudgetsResponse {
+  /**
+   * Map of endpoint budgets shared by all platforms. Set when budgets are not tracked per platform
+   */
+  all?: Record<string, BudgetStatusResponse>;
+  /**
+   * Map of endpoint budgets for the Android platform
+   */
+  android?: Record<string, BudgetStatusResponse>;
+  /**
+   * Map of endpoint budgets for the iOS platform
+   */
+  ios?: Record<string, BudgetStatusResponse>;
+  /**
+   * Map of endpoint budgets for the server-side platform
+   */
+  server_side?: Record<string, BudgetStatusResponse>;
+  /**
+   * Map of endpoint budgets for the Unity platform
+   */
+  unity?: Record<string, BudgetStatusResponse>;
+  /**
+   * Map of endpoint budgets for the Unity console platform
+   */
+  unity_console?: Record<string, BudgetStatusResponse>;
+  /**
+   * Map of endpoint budgets for the Unity desktop platform
+   */
+  unity_desktop?: Record<string, BudgetStatusResponse>;
+  /**
+   * Map of endpoint budgets for the web platform
+   */
+  web?: Record<string, BudgetStatusResponse>;
 }
 
 export interface BulkActionAppealsRequest {
@@ -4456,10 +4602,16 @@ export interface CallStatsParticipantCounts {
   average_latency_ms?: number;
   avg_user_rating?: number;
   call_event_count?: number;
+  cq_grade?: string;
+  cq_network_score?: number;
   cq_score?: number;
+  cq_stable_pct?: number;
+  failed_join_attempts?: number;
   max_freezes_duration_ms?: number;
   min_user_rating?: number;
   total_participant_duration?: number;
+  users_failed_to_join?: number;
+  cq_affected_by?: Array<string>;
 }
 
 export interface CallStatsParticipantSession {
@@ -4468,6 +4620,8 @@ export interface CallStatsParticipantSession {
   published_tracks: PublishedTrackFlags;
   browser?: string;
   browser_version?: string;
+  cq_grade?: string;
+  cq_network_score?: number;
   cq_score?: number;
   current_ip?: string;
   current_sfu?: string;
@@ -4484,6 +4638,7 @@ export interface CallStatsParticipantSession {
   started_at?: TimestampNS;
   unified_session_id?: string;
   webrtc_version?: string;
+  cq_affected_by?: Array<string>;
   location?: CallStatsLocation;
 }
 
@@ -4496,7 +4651,7 @@ export interface CallStatsReportReadyEvent {
   session_id: string;
   counts: CallStatsParticipantCounts;
   /**
-   * The type of event, "call.report_ready" in this case
+   * The type of event, "call.stats_report_ready" in this case
    */
   type: string;
   /**
@@ -4517,6 +4672,7 @@ export interface CallStatsReportSummaryResponse {
   first_stats_time: TimestampNS;
   created_at?: TimestampNS;
   min_user_rating?: number;
+  quality_grade?: string;
   quality_score?: number;
 }
 
@@ -4962,6 +5118,8 @@ export interface ChannelConfig {
   delivery_events: boolean;
   mark_messages_pending: boolean;
   max_message_length: number;
+  message_delete_window: number;
+  message_edit_window: number;
   message_retention: string;
   mutes: boolean;
   name: string;
@@ -4999,6 +5157,10 @@ export interface ChannelConfig {
   allowed_flag_reasons?: Array<string>;
   blocklists?: Array<BlockListOptions>;
   mark_types?: Array<string>;
+  /**
+   * Auto translation settings. Unset fields take the default on a channel type and keep the channel type's value in config overrides.
+   */
+  auto_translation?: AutoTranslationConfig;
   /**
    * Sets thresholds for AI moderation
    */
@@ -5064,6 +5226,10 @@ export interface ChannelConfigOverrides {
    * List of commands that channel supports
    */
   commands?: Array<string>;
+  /**
+   * Auto translation settings. Unset fields take the default on a channel type and keep the channel type's value in config overrides.
+   */
+  auto_translation?: AutoTranslationConfig;
   chat_preferences?: ChatPreferences;
   grants?: Record<string, Array<string>>;
 }
@@ -5084,6 +5250,8 @@ export interface ChannelConfigWithInfo {
   delivery_events: boolean;
   mark_messages_pending: boolean;
   max_message_length: number;
+  message_delete_window: number;
+  message_edit_window: number;
   message_retention: string;
   mutes: boolean;
   name: string;
@@ -5134,6 +5302,10 @@ export interface ChannelConfigWithInfo {
   allowed_flag_reasons?: Array<string>;
   blocklists?: Array<BlockListOptions>;
   mark_types?: Array<string>;
+  /**
+   * Auto translation settings. Unset fields take the default on a channel type and keep the channel type's value in config overrides.
+   */
+  auto_translation?: AutoTranslationConfig;
   /**
    * Sets thresholds for AI moderation
    */
@@ -5759,6 +5931,7 @@ export const ChannelOwnCapability = {
   SHARE_LOCATION: 'share-location',
   SKIP_SLOW_MODE: 'skip-slow-mode',
   SLOW_MODE: 'slow-mode',
+  TRANSCRIBE_VOICE_MESSAGE: 'transcribe-voice-message',
   TYPING_EVENTS: 'typing-events',
   UPDATE_ANY_MESSAGE: 'update-any-message',
   UPDATE_CHANNEL: 'update-channel',
@@ -6153,6 +6326,8 @@ export interface ChannelTypeConfig {
   delivery_events: boolean;
   mark_messages_pending: boolean;
   max_message_length: number;
+  message_delete_window: number;
+  message_edit_window: number;
   message_retention: string;
   mutes: boolean;
   name: string;
@@ -6189,6 +6364,10 @@ export interface ChannelTypeConfig {
   allowed_flag_reasons?: Array<string>;
   blocklists?: Array<BlockListOptions>;
   mark_types?: Array<string>;
+  /**
+   * Auto translation settings. Unset fields take the default on a channel type and keep the channel type's value in config overrides.
+   */
+  auto_translation?: AutoTranslationConfig;
   /**
    * Sets thresholds for AI moderation
    */
@@ -6413,6 +6592,10 @@ export interface ChatMessageResponse {
   mentioned_roles?: Array<string>;
   own_marks?: Array<ChatOwnMarkResponse>;
   thread_participants?: Array<UserResponse>;
+  /**
+   * User response object
+   */
+  deleted_by?: UserResponse;
   draft?: ChatDraftResponse;
   i18n?: Record<string, string>;
   image_labels?: Record<string, Array<string>>;
@@ -7409,6 +7592,12 @@ export interface CompositeRecordingResponse {
   status: string;
 }
 
+export interface ConcurrencyBuckets {
+  bucket_minutes: number;
+  start: string;
+  max: Array<number>;
+}
+
 export interface ConcurrencyMinute {
   joins: number;
   leaves: number;
@@ -7478,6 +7667,10 @@ export interface ConfigOverridesRequest {
    * List of available commands
    */
   commands?: Array<string>;
+  /**
+   * Auto translation settings. Unset fields take the default on a channel type and keep the channel type's value in config overrides.
+   */
+  auto_translation?: AutoTranslationConfig;
   chat_preferences?: ChatPreferences;
   /**
    * Permission grants modifiers
@@ -7834,6 +8027,14 @@ export interface CreateChannelTypeRequest {
    */
   mark_messages_pending?: boolean;
   /**
+   * Seconds after creation during which the author can delete their own message, 0 means no limit
+   */
+  message_delete_window?: number;
+  /**
+   * Seconds after creation during which the author can edit their own message, 0 means no limit
+   */
+  message_edit_window?: number;
+  /**
    * Message retention. One of: infinite, numeric
    */
   message_retention?: string;
@@ -7924,6 +8125,10 @@ export interface CreateChannelTypeRequest {
    */
   permissions?: Array<PolicyRequest>;
   /**
+   * Auto translation settings. Unset fields take the default on a channel type and keep the channel type's value in config overrides.
+   */
+  auto_translation?: AutoTranslationConfig;
+  /**
    * Sets thresholds for AI moderation
    */
   automod_thresholds?: Thresholds;
@@ -7954,6 +8159,8 @@ export interface CreateChannelTypeResponse {
   duration: string;
   mark_messages_pending: boolean;
   max_message_length: number;
+  message_delete_window: number;
+  message_edit_window: number;
   message_retention: string;
   mutes: boolean;
   name: string;
@@ -7990,6 +8197,10 @@ export interface CreateChannelTypeResponse {
   allowed_flag_reasons?: Array<string>;
   blocklists?: Array<BlockListOptions>;
   mark_types?: Array<string>;
+  /**
+   * Auto translation settings. Unset fields take the default on a channel type and keep the channel type's value in config overrides.
+   */
+  auto_translation?: AutoTranslationConfig;
   /**
    * Sets thresholds for AI moderation
    */
@@ -8057,6 +8268,10 @@ export interface CreateDeviceRequest {
    * Stable physical device identifier used to deduplicate pushes across push providers (e.g. APNs VoIP and Firebase on the same iOS device). Distinct from 'id', which is the push token.
    */
   hardware_id?: string;
+  /**
+   * What 'id' holds for a firebase device: 'token' (an FCM registration token, the default) or 'fid' (a Firebase Installation ID). Only firebase push providers accept 'fid'. When omitted on re-registration, the stored value is kept.
+   */
+  id_type?: 'token' | 'fid';
   /**
    * Push provider name
    */
@@ -8277,6 +8492,33 @@ export interface CreateImportV2TaskResponse {
   state: number;
   updated_at: TimestampNS;
   settings: ImportV2TaskSettings;
+}
+
+export interface CreateIngressStreamKeyRequest {
+  /**
+   * ID of the stream key, chosen by you. Using the user's ID lets you address the key without storing anything
+   */
+  id: string;
+  /**
+   * User the stream joins the call as. Use a dedicated user per stream key
+   */
+  user_id: string;
+}
+
+export interface CreateIngressStreamKeyResponse {
+  duration: string;
+  /**
+   * The app's ingest URL, pasted into the encoder's Server field
+   */
+  ingest_url: string;
+  /**
+   * The stream key's secret, pasted into the encoder's Stream Key field
+   */
+  secret: string;
+  /**
+   * A stream key for the static RTMP ingest URL. The secret is returned only by the create and get endpoints
+   */
+  stream_key: IngressStreamKeyResponse;
 }
 
 export interface CreateMembershipLevelRequest {
@@ -8906,6 +9148,9 @@ export interface DeleteActivitiesRequest {
    * Whether to permanently delete the activities
    */
   hard_delete?: boolean;
+  /**
+   * Server-side only. The user the delete is made for (user.id works too; if both are set they must match). A soft delete records this user as the deleter, so they can restore the activities client-side; without it, no client can restore a server-side delete.
+   */
   user_id?: string;
   /**
    * User request object
@@ -9170,6 +9415,10 @@ export interface DeleteImportV2TaskResponse {
   /**
    * Duration of the request in milliseconds
    */
+  duration: string;
+}
+
+export interface DeleteIngressStreamKeyResponse {
   duration: string;
 }
 
@@ -9502,9 +9751,28 @@ export interface DeliveryZoneSegment {
   sessions: number;
   avg_quality_score?: number;
   p5_quality_score?: number;
+  /**
+   * @deprecated
+   * Share of the bucket's scored connections under 70. Deprecated: Use unstable_pct, the same value.
+   */
   poor_pct?: number;
   share_pct?: number;
+  /**
+   * Share of the bucket's scored connections under 70 (below grade B).
+   */
+  unstable_pct?: number;
   watch_share_pct?: number;
+}
+
+export interface DetectMemberLanguagesConfig {
+  /**
+   * Number of most common member languages to translate into, next to the channel's auto_translation_language. The author's language is skipped without picking another. Between 1 and 5, defaults to 2
+   */
+  max_languages?: number;
+  /**
+   * Percentage of all channel members that must have that language set for it to be picked. Between 0 and 100, defaults to 0
+   */
+  min_member_share?: number;
 }
 
 export interface DetectedURLResponse {
@@ -9558,6 +9826,10 @@ export interface DeviceResponse {
    * Stable physical device identifier used to deduplicate pushes across push providers
    */
   hardware_id?: string;
+  /**
+   * What 'id' holds for a firebase device: 'token' (an FCM registration token) or 'fid' (a Firebase Installation ID). Omitted means 'token'.
+   */
+  id_type?: string;
   /**
    * Push provider name
    */
@@ -9728,6 +10000,7 @@ export interface EncodingProfile {
   power_efficient?: boolean;
   resolution?: string;
   simulcast_layers?: number;
+  video?: string;
 }
 
 export interface EncryptionSettingsRequest {
@@ -9749,6 +10022,43 @@ export interface EndCallResponse {
    * Duration of the request in milliseconds
    */
   duration: string;
+}
+
+export interface EngagementRates {
+  /**
+   * dwell_ms / dwell_count, in milliseconds
+   */
+  avg_dwell_ms?: number;
+  /**
+   * clicks / users (user-days)
+   */
+  clicks_per_user?: number;
+  /**
+   * clicks / impressions
+   */
+  ctr?: number;
+  /**
+   * hides / impressions
+   */
+  hide_rate?: number;
+  /**
+   * impressions / users (user-days)
+   */
+  impressions_per_user?: number;
+}
+
+export interface EngagementStatsResult {
+  /**
+   * Empty outside an experiment
+   */
+  experiment_id: string;
+  group_id: string;
+  view_id: string;
+  /**
+   * Daily values and total per metric: reads, users, impressions, clicks, dwell_ms, dwell_count, hides. users.total counts user-days
+   */
+  metrics: Record<string, DailyMetricStatsResponse>;
+  rates: EngagementRates;
 }
 
 export interface EnrichedActivity {
@@ -10012,6 +10322,7 @@ export interface EventHook {
   timeout_ms?: number;
   updated_at?: Date;
   webhook_url?: string;
+  channel_types?: Array<string>;
   event_types?: Array<string>;
   callback?: AsyncModerationCallbackConfig;
   failover_config?: WebhookFailoverConfig;
@@ -10171,6 +10482,38 @@ export interface ExportUserResponse {
 
 export interface ExportUsersRequest {
   user_ids: Array<string>;
+  /**
+   * What to export. sent (default) exports the messages the user sent, with their channels. sent_and_received also exports the channels the user is a member of and every message in them that the user could receive: messages from other users, including ones sent before the user joined or after they left. Messages restricted to other users, or shadowed, are not exported. A reply inside the messages_from/messages_to window whose parent is before messages_from is not exported unless it is also shown in the channel. Requires exactly one entry in user_ids. Channels are found from the user's memberships and from the channels they sent messages in, so a soft-deleted channel the user already left is not found unless the user sent a message in it. At most 5000 channels are exported; a user with more fails the export with a permanent error. Members of each channel are listed up to the first 100.
+   */
+  direction?: 'sent' | 'sent_and_received';
+  /**
+   * Leave soft-deleted channels, and the messages in them, out of the export, in both directions. Defaults to false, so soft-deleted channels are exported; this is the opposite default of include_soft_deleted_channels on the channel export.
+   */
+  exclude_soft_deleted_channels?: boolean;
+  /**
+   * Leave soft-deleted messages out of the export, in both directions, including the user's own messages. Defaults to false, so soft-deleted messages are exported.
+   */
+  exclude_soft_deleted_messages?: boolean;
+  /**
+   * Start of the message window, inclusive: messages with created_at >= messages_from are exported. Reactions are selected by the time they were added, in the same window.
+   */
+  messages_from?: Date | string;
+  /**
+   * End of the message window, exclusive: messages with created_at < messages_to are exported. Must be after messages_from. When any of channel_cids, messages_from or messages_to is set, calls are omitted from the export.
+   */
+  messages_to?: Date | string;
+  /**
+   * Replace other users' IDs and channel IDs in the export file with deterministic placeholders (user-<hash>, conversation-<hash>) derived from redact_salt, so the same ID maps to the same placeholder across files exported with the same salt. The exported user's own ID is kept. IDs are replaced wherever they appear (structured fields, custom data, attachment URLs, message text) once the export knows them. The export knows a user from the exported records: users the exported user mentioned, and users who pinned or deleted their messages or created their polls or calls; channel members are not loaded unless direction is sent_and_received, which loads them up front. Requires redact_salt and exactly one entry in user_ids. Limits: IDs shorter than 8 characters are replaced only when they are the whole string value, and an ID first seen after a record was written is not replaced in that earlier record.
+   */
+  redact_ids?: boolean;
+  /**
+   * Secret used to derive the placeholders (at most 255 characters). Required with redact_ids and rejected without it.
+   */
+  redact_salt?: string;
+  /**
+   * Limit the export to these channels, in type:id form (at most 100, not empty). Without it every channel of the users is exported.
+   */
+  channel_cids?: Array<string>;
 }
 
 export interface ExportUsersResponse {
@@ -10202,6 +10545,41 @@ export interface FailedChannelUpdates {
 }
 
 export type FeatureActivationMode = 'available' | 'disabled' | 'auto-on';
+
+export interface FeedBanResponse {
+  /**
+   * Time the ban was first created
+   */
+  created_at: TimestampNS;
+  /**
+   * Feed where the ban applies, in group:id format
+   */
+  feed_fid: string;
+  /**
+   * Explanation for the ban
+   */
+  reason: string;
+  /**
+   * ID of the banned user
+   */
+  target_user_id: string;
+  /**
+   * ID of the moderator who issued the ban, when available
+   */
+  created_by_id?: string;
+  /**
+   * Ban expiry time. Absent for permanent bans.
+   */
+  expires?: TimestampNS;
+  /**
+   * User response object
+   */
+  created_by?: UserResponse;
+  /**
+   * User response object
+   */
+  user?: UserResponse;
+}
 
 export interface FeedCreatedEvent {
   /**
@@ -10526,6 +10904,7 @@ export const FeedOwnCapability = {
   ADD_ACTIVITY_REACTION: 'add-activity-reaction',
   ADD_COMMENT: 'add-comment',
   ADD_COMMENT_REACTION: 'add-comment-reaction',
+  BAN_FEED_MEMBER: 'ban-feed-member',
   CREATE_FEED: 'create-feed',
   DELETE_ANY_ACTIVITY: 'delete-any-activity',
   DELETE_ANY_COMMENT: 'delete-any-comment',
@@ -10942,6 +11321,10 @@ export interface FeedsNotificationTrigger {
 export interface FeedsPolicyConfig {
   max_age_hours: number;
   feed_groups?: Array<string>;
+  /**
+   * Activities must match every condition to be deleted.
+   */
+  filter_conditions?: Record<string, any>;
 }
 
 export interface FeedsPreferences {
@@ -11555,6 +11938,10 @@ export interface FollowUpdatedEvent {
 
 export interface ForYouConfig {
   /**
+   * Counts engagement per feed view and experiment. Requires enabled and a plan with activity metrics
+   */
+  analytics?: boolean;
+  /**
    * Turns For You ranking on. Groups: only the non-aggregated 'foryou' group. Views: applies only when read on that group
    */
   enabled?: boolean;
@@ -11567,6 +11954,7 @@ export interface ForYouConfig {
    */
   trending?: boolean;
   dwell?: ForYouDwellConfig;
+  experiment?: ForYouExperimentConfig;
   exploration?: ForYouExplorationConfig;
 }
 
@@ -11579,6 +11967,28 @@ export interface ForYouDwellConfig {
    * Minimum dwell_ms that counts as a long dwell. 1000 to 60000, defaults to 5000
    */
   threshold_ms?: number;
+}
+
+export interface ForYouExperimentConfig {
+  /**
+   * Experiment identifier, 1 to 64 letters, digits, dashes or underscores
+   */
+  id?: string;
+  /**
+   * 2 to 4 feed views with distinct ids; weights are percents summing to 100
+   */
+  variants?: Array<ForYouExperimentVariant>;
+}
+
+export interface ForYouExperimentVariant {
+  /**
+   * ID of an existing feed view
+   */
+  view?: string;
+  /**
+   * Share of users in percent, 1 to 100
+   */
+  weight?: number;
 }
 
 export interface ForYouExplorationConfig {
@@ -12017,6 +12427,8 @@ export interface GetChannelTypeResponse {
   duration: string;
   mark_messages_pending: boolean;
   max_message_length: number;
+  message_delete_window: number;
+  message_edit_window: number;
   message_retention: string;
   mutes: boolean;
   name: string;
@@ -12053,6 +12465,10 @@ export interface GetChannelTypeResponse {
   allowed_flag_reasons?: Array<string>;
   blocklists?: Array<BlockListOptions>;
   mark_types?: Array<string>;
+  /**
+   * Auto translation settings. Unset fields take the default on a channel type and keep the channel type's value in config overrides.
+   */
+  auto_translation?: AutoTranslationConfig;
   /**
    * Sets thresholds for AI moderation
    */
@@ -12358,6 +12774,22 @@ export interface GetImportV2TaskResponse {
   result?: Record<string, any>;
 }
 
+export interface GetIngressStreamKeyResponse {
+  duration: string;
+  /**
+   * The app's ingest URL, pasted into the encoder's Server field
+   */
+  ingest_url: string;
+  /**
+   * The stream key's secret, pasted into the encoder's Stream Key field
+   */
+  secret: string;
+  /**
+   * A stream key for the static RTMP ingest URL. The secret is returned only by the create and get endpoints
+   */
+  stream_key: IngressStreamKeyResponse;
+}
+
 export interface GetManyMessagesResponse {
   duration: string;
   /**
@@ -12597,7 +13029,7 @@ export interface GetOrCreateFeedResponse {
   next?: string;
   prev?: string;
   /**
-   * Signed token identifying this read. Pass it with activity metrics events to attribute them to this read. Only set on feed reads for paid plans with an authenticated user, when the app uses feed impressions (For You exploration, or a For You ranking that uses impressions_bucket)
+   * Signed token identifying this read. Pass it with activity metrics events to attribute them to this read. Only set on feed reads for paid plans with an authenticated user, when the app uses feed impressions (For You exploration, or a For You ranking that uses impressions_bucket) or For You engagement analytics
    */
   request_id?: string;
   /**
@@ -12707,6 +13139,7 @@ export interface GetRateLimitsResponse {
    * Map of endpoint rate limits for the Android platform
    */
   android?: Record<string, LimitInfoResponse>;
+  budgets?: BudgetsResponse;
   /**
    * Map of endpoint rate limits for the iOS platform
    */
@@ -12879,6 +13312,15 @@ export interface GoLiveResponse {
 
 export interface GoogleVisionConfig {
   enabled?: boolean;
+}
+
+export interface GradeShares {
+  a?: number;
+  b?: number;
+  c?: number;
+  d?: number;
+  e?: number;
+  f?: number;
 }
 
 export interface GroupedChannelsBucket {
@@ -13359,6 +13801,76 @@ export interface IngressStoppedEvent {
   type: string;
 }
 
+export interface IngressStreamKeyRejectedEvent {
+  created_at: TimestampNS;
+  /**
+   * Why the connection was rejected: no_binding (the stream key is not bound to a call) or call_ended (the bound call has ended; deleting a call ends it). New reasons may be added
+   */
+  reason: string;
+  /**
+   * ID of the stream key
+   */
+  stream_key_id: string;
+  /**
+   * User of the stream key
+   */
+  user_id: string;
+  /**
+   * The type of event: "ingress.stream_key.rejected" in this case
+   */
+  type: string;
+  /**
+   * The call the stream key was bound to, or null
+   */
+  call_cid?: string;
+}
+
+export interface IngressStreamKeyRejectionResponse {
+  /**
+   * When the connection was rejected
+   */
+  at: TimestampNS;
+  /**
+   * Why the connection was rejected: no_binding or call_ended. New reasons may be added
+   */
+  reason: string;
+}
+
+export interface IngressStreamKeyResponse {
+  /**
+   * Creation timestamp
+   */
+  created_at: TimestampNS;
+  /**
+   * Unique identifier of the stream key
+   */
+  id: string;
+  /**
+   * Last update timestamp
+   */
+  updated_at: TimestampNS;
+  /**
+   * User the stream joins the call as
+   */
+  user_id: string;
+  /**
+   * When the stream key was last bound
+   */
+  bound_at?: TimestampNS;
+  /**
+   * CID of the call the stream key is bound to, or null
+   */
+  bound_call_cid?: string;
+  /**
+   * When an encoder last connected with this stream key
+   */
+  last_used_at?: TimestampNS;
+  /**
+   * Last rejection of a stream key
+   */
+  last_rejection?: IngressStreamKeyRejectionResponse;
+}
+
 export interface IngressVideoEncodingOptions {
   layers: Array<IngressVideoLayer>;
   source?: IngressSource;
@@ -13562,6 +14074,36 @@ export interface Joins {
   failure_stages: Record<string, number>;
   join_attempts?: number;
   join_success_rate?: number;
+}
+
+export interface KeyframeConfigRequest {
+  /**
+   * Stop scoring frames once one reaches the highest action the video rules can produce. The video's action is the same as scoring every frame, but its labels and per-frame results cover only the frames scored. Has no effect while a moderation rule has a video_content, video_rule or ocr_content condition, since those read the labels or text of every frame. Defaults to false
+   */
+  early_stop?: boolean;
+  /**
+   * Frames sampled per second of video for keyframe moderation. 0 or omitted uses 1.0; otherwise between 0.017 and 1.0. At most 100 frames are taken from a video, spread evenly over its length
+   */
+  frames_per_second?: number;
+  /**
+   * How sampled frames are chosen for scoring. uniform (default) scores every sampled frame; scene_change scores a sampled frame only when the scene changed, it is the first frame, or 10 s passed since the last scored frame
+   */
+  strategy?: 'uniform' | 'scene_change';
+}
+
+export interface KeyframeConfigResponse {
+  /**
+   * Stop scoring frames once one reaches the highest action the video rules can produce. The video's action is the same as scoring every frame, but its labels and per-frame results cover only the frames scored. Has no effect while a moderation rule has a video_content, video_rule or ocr_content condition, since those read the labels or text of every frame. Defaults to false
+   */
+  early_stop?: boolean;
+  /**
+   * Frames sampled per second of video for keyframe moderation. 0 or omitted uses 1.0; otherwise between 0.017 and 1.0. At most 100 frames are taken from a video, spread evenly over its length
+   */
+  frames_per_second?: number;
+  /**
+   * How sampled frames are chosen for scoring. uniform (default) scores every sampled frame; scene_change scores a sampled frame only when the scene changed, it is the first frame, or 10 s passed since the last scored frame
+   */
+  strategy?: 'uniform' | 'scene_change';
 }
 
 export interface KeyframeOCRRuleParameters {
@@ -15268,6 +15810,59 @@ export interface MessageResponse {
   shared_location?: SharedLocationResponseData;
 }
 
+export interface MessageSchemaSettings {
+  /**
+   * The settings document version to use. When omitted, the latest version is used; an unknown version is rejected
+   */
+  document_version?: number;
+  /**
+   * How violations are handled: off does not check, report checks and records violations without rejecting the write, enforce rejects writes that violate the schema. Defaults to off
+   */
+  mode?: 'off' | 'report' | 'enforce';
+  /**
+   * The rules a message is checked against.
+   */
+  message?: MessageValidation;
+  /**
+   * The rules a reaction is checked against.
+   */
+  reaction?: ReactionValidation;
+}
+
+export interface MessageSchemaViolationEvent {
+  /**
+   * Date/time of creation
+   */
+  created_at: TimestampNS;
+  /**
+   * The ID of the message that violated the schema. The event is sent when the write is checked, so the message may never be stored: the write can fail later, and a channel update whose change is a no-op sends no system message
+   */
+  message_id: string;
+  /**
+   * The write that was checked: send, update, partial_update, schedule, update_scheduled, live_location or system_message
+   */
+  operation: string;
+  /**
+   * The schema violations found
+   */
+  violations: Array<SchemaViolation>;
+  custom: Record<string, any>;
+  /**
+   * The type of event: "message.schema_violation" in this case
+   */
+  type: string;
+  /**
+   * The CID of the channel the message was written to
+   */
+  cid?: string;
+  received_at?: TimestampNS;
+  /**
+   * The ID of the scheduled message, set for scheduled message writes
+   */
+  scheduled_message_id?: string;
+  user?: UserResponseCommonFields;
+}
+
 export interface MessageStatsResponse {
   count_over_time?: Array<CountByMinuteResponse>;
 }
@@ -15386,6 +15981,17 @@ export interface MessageUpdatedEvent {
   channel_custom?: Record<string, any>;
   message_update?: MessageUpdate;
   user?: UserResponseCommonFields;
+}
+
+export interface MessageValidation {
+  /**
+   * Message document paths that cannot change after the message is created
+   */
+  frozen_fields?: Array<string>;
+  /**
+   * A JSON Schema 2020-12 object validating {message, user}
+   */
+  schema?: Record<string, any>;
 }
 
 export interface MessageWithChannelResponse {
@@ -15534,6 +16140,10 @@ export interface MessageWithChannelResponse {
    * List of users who participate in thread
    */
   thread_participants?: Array<UserResponse>;
+  /**
+   * User response object
+   */
+  deleted_by?: UserResponse;
   draft?: DraftResponse;
   /**
    * Object with translations. Key `language` contains the original language key. Other keys contain translations
@@ -15776,6 +16386,7 @@ export interface ModerationDashboardPreferences {
   disable_action_logs?: boolean;
   disable_audit_logs?: boolean;
   disable_flagging_reviewed_entity?: boolean;
+  disable_review_queue?: boolean;
   enforce_shadow_server_side?: boolean;
   escalation_queue_enabled?: boolean;
   flag_user_on_flagged_content?: boolean;
@@ -17755,6 +18366,13 @@ export interface PublishedTrackMetrics {
   resolution?: ResolutionMetricsTimeSeries;
 }
 
+export interface PublishedTracks {
+  audio: boolean;
+  screenshare: boolean;
+  screenshare_audio: boolean;
+  video: boolean;
+}
+
 export interface PublisherAllMetrics {
   audio?: PublisherAudioMetrics;
   rtt_ms?: ActiveCallsLatencyStats;
@@ -17778,6 +18396,7 @@ export interface PublisherSession {
   send_quality_score?: number;
   tool?: string;
   encoding?: EncodingProfile;
+  published_tracks?: PublishedTracks;
 }
 
 export interface PublisherStatsResponse {
@@ -18058,17 +18677,38 @@ export interface PushTemplateResponse {
 
 export interface Quality {
   viewer_interruption_note: string;
+  /**
+   * @deprecated
+   * Windows where many viewers were interrupted at once, host-side restarts included. Deprecated: Use delivery_incidents and source_incidents, which split these incidents in two.
+   */
   interruption_incidents: Array<Incident>;
   connection_avg_jitter_ms: Percentiles;
   connection_avg_latency_ms: Percentiles;
+  /**
+   * @deprecated
+   */
   score_bands_by_connection_pct: ScoreBands;
+  /**
+   * @deprecated
+   */
   score_bands_by_watch_time_pct: ScoreBands;
   p50_quality_score?: number;
   p5_quality_score?: number;
   viewer_interruption_rate_pct?: number;
+  /**
+   * The interruption incidents not caused by the host: viewers interrupted at once by delivery.
+   */
+  delivery_incidents?: Array<Incident>;
+  /**
+   * The interruption incidents caused by the host's own restart: viewers rejoined in sync while the host's stream restarted on an SFU that stayed up.
+   */
+  source_incidents?: Array<Incident>;
+  grade_shares_by_connection_pct?: GradeShares;
+  grade_shares_by_watch_time_pct?: GradeShares;
 }
 
 export interface QualityScoreReport {
+  scheme: string;
   histogram: Array<ReportByHistogramBucket>;
 }
 
@@ -18872,6 +19512,45 @@ export interface QueryDraftsResponse {
   prev?: string;
 }
 
+export interface QueryFeedBansRequest {
+  /**
+   * Include expired bans in addition to active bans. Defaults to false.
+   */
+  include_expired?: boolean;
+  /**
+   * Page size. Defaults to 25; maximum 100.
+   */
+  limit?: number;
+  /**
+   * Cursor for the next page
+   */
+  next?: string;
+  /**
+   * Cursor for the previous page
+   */
+  prev?: string;
+  /**
+   * Optionally restrict results to this exact user ID
+   */
+  target_user_id?: string;
+}
+
+export interface QueryFeedBansResponse {
+  duration: string;
+  /**
+   * Feed bans matching the query
+   */
+  bans: Array<FeedBanResponse>;
+  /**
+   * Cursor for the next page
+   */
+  next?: string;
+  /**
+   * Cursor for the previous page
+   */
+  prev?: string;
+}
+
 export interface QueryFeedMembersRequest {
   limit?: number;
   next?: string;
@@ -18927,6 +19606,41 @@ export interface QueryFeedModerationTemplatesResponse {
    * List of moderation templates
    */
   templates: Array<QueryFeedModerationTemplate>;
+}
+
+export interface QueryFeedsEngagementStatsRequest {
+  /**
+   * Feed group to report on
+   */
+  group_id: string;
+  /**
+   * Only this experiment (optional)
+   */
+  experiment_id?: string;
+  /**
+   * Start date in YYYY-MM-DD format (optional, defaults to 29 days before to, so a 30-day range)
+   */
+  from?: string;
+  /**
+   * Maximum number of series (one per group, view and experiment), not rows, 1 to 100 (optional, defaults to 100, or 10,000 / days for ranges over 100 days). The limit never cuts a series; a metric's days with no events are omitted from its daily values. limit x days must not exceed 10,000
+   */
+  limit?: number;
+  /**
+   * End date in YYYY-MM-DD format (optional, defaults to today UTC). The range is at most 396 days
+   */
+  to?: string;
+  /**
+   * Only this view (optional)
+   */
+  view_id?: string;
+}
+
+export interface QueryFeedsEngagementStatsResponse {
+  duration: string;
+  /**
+   * One series per (group, view, experiment), in byte order of experiment, view, then group
+   */
+  results: Array<EngagementStatsResult>;
 }
 
 export interface QueryFeedsReactionsRequest {
@@ -20381,6 +21095,36 @@ export interface ReactionResponse {
   user: UserResponse;
 }
 
+export interface ReactionSchemaViolationEvent {
+  /**
+   * Date/time of creation
+   */
+  created_at: TimestampNS;
+  /**
+   * The ID of the message the reaction belongs to
+   */
+  message_id: string;
+  /**
+   * The write that was checked, always reaction
+   */
+  operation: string;
+  /**
+   * The schema violations found
+   */
+  violations: Array<SchemaViolation>;
+  custom: Record<string, any>;
+  /**
+   * The type of event: "reaction.schema_violation" in this case
+   */
+  type: string;
+  /**
+   * The CID of the channel the reaction was written to
+   */
+  cid?: string;
+  received_at?: TimestampNS;
+  user?: UserResponseCommonFields;
+}
+
 export interface ReactionUpdatedEvent {
   /**
    * Date/time of creation
@@ -20428,6 +21172,13 @@ export interface ReactionUpdatedEvent {
   channel_custom?: Record<string, any>;
   reaction?: ReactionResponse;
   user?: UserResponseCommonFields;
+}
+
+export interface ReactionValidation {
+  /**
+   * A JSON Schema 2020-12 object validating {reaction, user}
+   */
+  schema?: Record<string, any>;
 }
 
 export interface ReactivateUserRequest {
@@ -20503,6 +21254,22 @@ export interface ReadStateResponse {
   last_delivered_message_id?: string;
   last_read_message_id?: string;
   soft_unread?: boolean;
+}
+
+export interface ReceivedResolution {
+  note: string;
+  coverage: ReceivedResolutionCoverage;
+  publisher_seconds_by_tier?: Record<string, number>;
+  viewer_bytes_by_tier?: Record<string, number>;
+  viewer_seconds_by_tier?: Record<string, number>;
+  viewers_by_max_tier?: Record<string, number>;
+}
+
+export interface ReceivedResolutionCoverage {
+  sfus: number;
+  usage_reports_found: boolean;
+  user_sessions: number;
+  absent_reason?: string;
 }
 
 export interface RecordSettings {
@@ -21357,6 +22124,13 @@ export interface Role {
    * List of scopes where this role is currently present. `.app` means that role is present in app-level grants
    */
   scopes: Array<string>;
+}
+
+export interface RollupReceivedResolution {
+  broadcasts_total: number;
+  broadcasts_with_usage: number;
+  note: string;
+  viewer_seconds_by_tier?: Record<string, number>;
 }
 
 export interface RuleBuilderAction {
@@ -22446,6 +23220,21 @@ export interface ScheduledMessagesFilter {
   status?: Array<ScheduledMessageQueryStatus>;
 }
 
+export interface SchemaViolation {
+  /**
+   * Human-readable explanation of the violation
+   */
+  message: string;
+  /**
+   * JSON Pointer to the offending location in the validated document
+   */
+  path: string;
+  /**
+   * The schema keyword that failed
+   */
+  rule: string;
+}
+
 export interface ScoreBands {
   good?: number;
   ok?: number;
@@ -22499,9 +23288,17 @@ export interface SearchAllMessagesSection {
 
 export interface SearchAllRequest {
   /**
+   * Also match the query as a prefix of a member's name, so a channel without a name, such as a one-to-one conversation, can be found by who is in it. Any member's name counts, the caller's included. Defaults to false
+   */
+  channels_match_member_names?: boolean;
+  /**
    * Number of results per section, 1-30. Defaults to 10. Applies to every requested section; there is no per-section limit
    */
   limit?: number;
+  /**
+   * Include the first members of each result's channel, oldest first, the same members the channels section returns. Defaults to false, which returns each result's channel without members
+   */
+  messages_include_members?: boolean;
   /**
    * Free-text search phrase, 1-80 characters after trimming whitespace. Required. Matched as a prefix of a user's name or username and of a channel's name, and as full-text against message text
    */
@@ -22931,6 +23728,10 @@ export interface SetFeedsRetentionPolicyRequest {
   policy: string;
   enabled?: boolean;
   feed_groups?: Array<string>;
+  /**
+   * Limits deletion to activities matching every condition; expires_at supports only $exists: true. Not allowed on old-activities. Omitted or null keeps the stored filter; {} removes it.
+   */
+  filter_conditions?: Record<string, any>;
 }
 
 export interface SetFeedsRetentionPolicyResponse {
@@ -23210,6 +24011,7 @@ export interface SourceHealth {
   dead_air_s: number;
   interruptions: Array<SourceInterruption>;
   publisher_sessions: Array<PublisherSession>;
+  screenshare_used?: boolean;
 }
 
 export interface SourceInterruption {
@@ -23585,6 +24387,10 @@ export interface SubmitActionResponse {
    * Present when the appeal was accepted but the entity could not be restored automatically. The moderator should restore it manually.
    */
   auto_restore_warning?: string;
+  /**
+   * ID of the review queue item the action was performed on
+   */
+  item_id?: string;
   appeal_item?: AppealItemResponse;
   item?: ReviewQueueItemResponse;
 }
@@ -24192,7 +24998,15 @@ export interface TopBroadcast {
   call_cid: string;
   hours_watched: number;
   peak_concurrent_viewers: number;
+  /**
+   * @deprecated
+   * Share of the broadcast's scored connections under 70. Deprecated: Use unstable_pct, the same value.
+   */
   poor_pct?: number;
+  /**
+   * Share of the broadcast's scored connections under 70 (below grade B).
+   */
+  unstable_pct?: number;
 }
 
 export interface TrackActivityMetricsEvent {
@@ -24217,7 +25031,7 @@ export interface TrackActivityMetricsEvent {
    */
   position?: number;
   /**
-   * The request_id returned by the feed read that showed the activity. An invalid, expired (older than 48h) or future-dated (more than 5 minutes ahead) value fails only this event. Impressions sent with a valid request_id feed ranking, are not added to the activity's metrics.impressions, and must use a delta of 1.
+   * The request_id returned by the feed read that showed the activity. An invalid, expired (older than 48h) or future-dated (more than 5 minutes ahead) value fails only this event. Impressions sent with a valid request_id must use a delta of 1 and feed For You engagement analytics. In apps that use feed impressions (exploration or impressions_bucket) they feed ranking and are not added to the activity's metrics.impressions; with For You analytics on and no feed impressions they are added as without a request_id.
    */
   request_id?: string;
 }
@@ -24264,6 +25078,17 @@ export interface TrackActivityMetricsResponse {
 export interface TrackStatsResponse {
   duration_seconds: number;
   track_type: string;
+}
+
+export interface TranscribeMessageResponse {
+  /**
+   * Duration of the request in milliseconds
+   */
+  duration: string;
+  /**
+   * Represents any chat message
+   */
+  message: MessageResponse;
 }
 
 export interface TranscriptLanguageResponse {
@@ -24599,6 +25424,10 @@ export interface UnbanResponse {
   duration: string;
 }
 
+export interface UnbindIngressStreamKeyResponse {
+  duration: string;
+}
+
 export interface UnblockActionRequestPayload {
   /**
    * Reason for the appeal decision
@@ -24865,6 +25694,30 @@ export interface UnreadCountsThread {
    * The number of unread replies inside the thread.
    */
   unread_count: number;
+}
+
+export interface UnstableByCause {
+  delivery: number;
+  edge: number;
+  isolated_local: number;
+  source: number;
+  unattributed: number;
+}
+
+export interface UnstableSupporting {
+  delivery_incident_windows: Array<Incident>;
+  edge_outlier_zones: Array<string>;
+  source_drop_windows: Array<TimeWindow>;
+  source_incident_windows: Array<Incident>;
+}
+
+export interface UnstableTail {
+  note: string;
+  stable_viewers: number;
+  unstable_total: number;
+  supporting: UnstableSupporting;
+  unstable_by_cause: UnstableByCause;
+  stable_pct?: number;
 }
 
 export interface UpdateActivitiesPartialBatchRequest {
@@ -25137,6 +25990,10 @@ export interface UpdateAppRequest {
    * The app's message marks policy: the mark types it defines or overrides, and the privacy switch. The channel type's mark_types says which of them are on in its channels.
    */
   message_marks?: MessageMarksConfig;
+  /**
+   * The app's message schema settings: how strictly messages and reactions are checked, and the JSON Schemas they are checked against.
+   */
+  message_schema?: MessageSchemaSettings;
   moderation_dashboard_preferences?: ModerationDashboardPreferences;
   push_config?: PushConfig;
   xiaomi_config?: XiaomiConfig;
@@ -25460,6 +26317,8 @@ export interface UpdateChannelTypeRequest {
   delivery_events?: boolean;
   mark_messages_pending?: boolean;
   max_message_length?: number;
+  message_delete_window?: number;
+  message_edit_window?: number;
   message_retention?: string;
   mutes?: boolean;
   partition_size?: number;
@@ -25492,6 +26351,10 @@ export interface UpdateChannelTypeRequest {
   mark_types?: Array<string>;
   permissions?: Array<PolicyRequest>;
   /**
+   * Auto translation settings. Unset fields take the default on a channel type and keep the channel type's value in config overrides.
+   */
+  auto_translation?: AutoTranslationConfig;
+  /**
    * Sets thresholds for AI moderation
    */
   automod_thresholds?: Thresholds;
@@ -25519,6 +26382,8 @@ export interface UpdateChannelTypeResponse {
   duration: string;
   mark_messages_pending: boolean;
   max_message_length: number;
+  message_delete_window: number;
+  message_edit_window: number;
   message_retention: string;
   mutes: boolean;
   name: string;
@@ -25555,6 +26420,10 @@ export interface UpdateChannelTypeResponse {
   allowed_flag_reasons?: Array<string>;
   blocklists?: Array<BlockListOptions>;
   mark_types?: Array<string>;
+  /**
+   * Auto translation settings. Unset fields take the default on a channel type and keep the channel type's value in config overrides.
+   */
+  auto_translation?: AutoTranslationConfig;
   /**
    * Sets thresholds for AI moderation
    */
@@ -27913,6 +28782,7 @@ export type WHEvent =
   | ({ type: 'ingress.error' } & IngressErrorEvent)
   | ({ type: 'ingress.started' } & IngressStartedEvent)
   | ({ type: 'ingress.stopped' } & IngressStoppedEvent)
+  | ({ type: 'ingress.stream_key.rejected' } & IngressStreamKeyRejectedEvent)
   | ({ type: 'member.added' } & MemberAddedEvent)
   | ({ type: 'member.removed' } & MemberRemovedEvent)
   | ({ type: 'member.updated' } & MemberUpdatedEvent)
@@ -27921,6 +28791,7 @@ export type WHEvent =
   | ({ type: 'message.new' } & MessageNewEvent)
   | ({ type: 'message.pending' } & PendingMessageEvent)
   | ({ type: 'message.read' } & MessageReadEvent)
+  | ({ type: 'message.schema_violation' } & MessageSchemaViolationEvent)
   | ({ type: 'message.unblocked' } & MessageUnblockedEvent)
   | ({ type: 'message.undeleted' } & MessageUndeletedEvent)
   | ({ type: 'message.updated' } & MessageUpdatedEvent)
@@ -27949,6 +28820,7 @@ export type WHEvent =
   | ({ type: 'poll.vote_removed' } & PollVoteRemovedEvent)
   | ({ type: 'reaction.deleted' } & ReactionDeletedEvent)
   | ({ type: 'reaction.new' } & ReactionNewEvent)
+  | ({ type: 'reaction.schema_violation' } & ReactionSchemaViolationEvent)
   | ({ type: 'reaction.updated' } & ReactionUpdatedEvent)
   | ({ type: 'reminder.created' } & ReminderCreatedEvent)
   | ({ type: 'reminder.deleted' } & ReminderDeletedEvent)

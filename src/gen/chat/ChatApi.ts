@@ -137,6 +137,7 @@ import {
   StartCampaignRequest,
   StartCampaignResponse,
   StopCampaignResponse,
+  TranscribeMessageResponse,
   TranslateMessageRequest,
   TranslateMessageResponse,
   TruncateChannelRequest,
@@ -1380,6 +1381,8 @@ export class ChatApi {
       custom_events: request?.custom_events,
       delivery_events: request?.delivery_events,
       mark_messages_pending: request?.mark_messages_pending,
+      message_delete_window: request?.message_delete_window,
+      message_edit_window: request?.message_edit_window,
       message_retention: request?.message_retention,
       mutes: request?.mutes,
       partition_size: request?.partition_size,
@@ -1405,6 +1408,7 @@ export class ChatApi {
       commands: request?.commands,
       mark_types: request?.mark_types,
       permissions: request?.permissions,
+      auto_translation: request?.auto_translation,
       automod_thresholds: request?.automod_thresholds,
       chat_preferences: request?.chat_preferences,
       grants: request?.grants,
@@ -1479,6 +1483,8 @@ export class ChatApi {
       delivery_events: request?.delivery_events,
       mark_messages_pending: request?.mark_messages_pending,
       max_message_length: request?.max_message_length,
+      message_delete_window: request?.message_delete_window,
+      message_edit_window: request?.message_edit_window,
       message_retention: request?.message_retention,
       mutes: request?.mutes,
       partition_size: request?.partition_size,
@@ -1505,6 +1511,7 @@ export class ChatApi {
       commands: request?.commands,
       mark_types: request?.mark_types,
       permissions: request?.permissions,
+      auto_translation: request?.auto_translation,
       automod_thresholds: request?.automod_thresholds,
       chat_preferences: request?.chat_preferences,
       grants: request?.grants,
@@ -2109,6 +2116,26 @@ export class ChatApi {
     );
 
     decoders['QueryReactionsResponse']?.(response);
+
+    return response;
+  }
+
+  async transcribeMessage(request: {
+    id: string;
+  }): Promise<StreamResponse<TranscribeMessageResponse>> {
+    const pathParams = {
+      id: request?.id,
+    };
+
+    const response =
+      await this.apiClient.sendRequest<TranscribeMessageResponse>(
+        'POST',
+        '/api/v2/chat/messages/{id}/transcribe',
+        pathParams,
+        undefined,
+      );
+
+    decoders['TranscribeMessageResponse']?.(response);
 
     return response;
   }
@@ -2770,7 +2797,9 @@ export class ChatApi {
     request?: SearchAllRequest,
   ): Promise<StreamResponse<SearchAllResponse>> {
     const body = {
+      channels_match_member_names: request?.channels_match_member_names,
       limit: request?.limit,
+      messages_include_members: request?.messages_include_members,
       query: request?.query,
       entities: request?.entities,
       next: request?.next,

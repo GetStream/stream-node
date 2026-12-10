@@ -1,15 +1,20 @@
 import { ApiClient, StreamResponse } from '../../gen-imports';
 import {
+  BindIngressStreamKeyRequest,
+  BindIngressStreamKeyResponse,
   BlockUserRequest,
   BlockUserResponse,
   CollectUserFeedbackRequest,
   CollectUserFeedbackResponse,
   CreateCallTypeRequest,
   CreateCallTypeResponse,
+  CreateIngressStreamKeyRequest,
+  CreateIngressStreamKeyResponse,
   CreateSIPTrunkRequest,
   CreateSIPTrunkResponse,
   DeleteCallRequest,
   DeleteCallResponse,
+  DeleteIngressStreamKeyResponse,
   DeleteRecordingResponse,
   DeleteSIPInboundRoutingRuleResponse,
   DeleteSIPTrunkResponse,
@@ -23,6 +28,7 @@ import {
   GetCallTypeResponse,
   GetDailyDigestResponse,
   GetEdgesResponse,
+  GetIngressStreamKeyResponse,
   GetOrCreateCallRequest,
   GetOrCreateCallResponse,
   GoLiveRequest,
@@ -99,6 +105,7 @@ import {
   StopRecordingResponse,
   StopTranscriptionRequest,
   StopTranscriptionResponse,
+  UnbindIngressStreamKeyResponse,
   UnblockUserRequest,
   UnblockUserResponse,
   UnpinRequest,
@@ -1631,6 +1638,113 @@ export class VideoApi {
     return response;
   }
 
+  async createIngressStreamKey(
+    request: CreateIngressStreamKeyRequest,
+  ): Promise<StreamResponse<CreateIngressStreamKeyResponse>> {
+    const body = {
+      id: request?.id,
+      user_id: request?.user_id,
+    };
+
+    const response =
+      await this.apiClient.sendRequest<CreateIngressStreamKeyResponse>(
+        'POST',
+        '/api/v2/video/ingress/stream_keys',
+        undefined,
+        undefined,
+        body,
+      );
+
+    decoders['CreateIngressStreamKeyResponse']?.(response);
+
+    return response;
+  }
+
+  async deleteIngressStreamKey(request: {
+    id: string;
+  }): Promise<StreamResponse<DeleteIngressStreamKeyResponse>> {
+    const pathParams = {
+      id: request?.id,
+    };
+
+    const response =
+      await this.apiClient.sendRequest<DeleteIngressStreamKeyResponse>(
+        'DELETE',
+        '/api/v2/video/ingress/stream_keys/{id}',
+        pathParams,
+        undefined,
+      );
+
+    decoders['DeleteIngressStreamKeyResponse']?.(response);
+
+    return response;
+  }
+
+  async getIngressStreamKey(request: {
+    id: string;
+  }): Promise<StreamResponse<GetIngressStreamKeyResponse>> {
+    const pathParams = {
+      id: request?.id,
+    };
+
+    const response =
+      await this.apiClient.sendRequest<GetIngressStreamKeyResponse>(
+        'GET',
+        '/api/v2/video/ingress/stream_keys/{id}',
+        pathParams,
+        undefined,
+      );
+
+    decoders['GetIngressStreamKeyResponse']?.(response);
+
+    return response;
+  }
+
+  async unbindIngressStreamKey(request: {
+    id: string;
+  }): Promise<StreamResponse<UnbindIngressStreamKeyResponse>> {
+    const pathParams = {
+      id: request?.id,
+    };
+
+    const response =
+      await this.apiClient.sendRequest<UnbindIngressStreamKeyResponse>(
+        'DELETE',
+        '/api/v2/video/ingress/stream_keys/{id}/binding',
+        pathParams,
+        undefined,
+      );
+
+    decoders['UnbindIngressStreamKeyResponse']?.(response);
+
+    return response;
+  }
+
+  async bindIngressStreamKey(
+    request: BindIngressStreamKeyRequest & { id: string },
+  ): Promise<StreamResponse<BindIngressStreamKeyResponse>> {
+    const pathParams = {
+      id: request?.id,
+    };
+    const body = {
+      call_id: request?.call_id,
+      call_type: request?.call_type,
+    };
+
+    const response =
+      await this.apiClient.sendRequest<BindIngressStreamKeyResponse>(
+        'PUT',
+        '/api/v2/video/ingress/stream_keys/{id}/binding',
+        pathParams,
+        undefined,
+        body,
+      );
+
+    decoders['BindIngressStreamKeyResponse']?.(response);
+
+    return response;
+  }
+
   async resolveSipAuth(
     request: ResolveSipAuthRequest,
   ): Promise<StreamResponse<ResolveSipAuthResponse>> {
@@ -1884,10 +1998,14 @@ export class VideoApi {
   async getDailyDigest(request?: {
     date?: string;
     target_app_id?: string;
+    view?: string;
+    call_session_id?: string;
   }): Promise<StreamResponse<GetDailyDigestResponse>> {
     const queryParams = {
       date: request?.date,
       target_app_id: request?.target_app_id,
+      view: request?.view,
+      call_session_id: request?.call_session_id,
     };
 
     const response = await this.apiClient.sendRequest<GetDailyDigestResponse>(

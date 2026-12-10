@@ -211,6 +211,7 @@ export class CommonApi {
       huawei_config: request?.huawei_config,
       image_upload_config: request?.image_upload_config,
       message_marks: request?.message_marks,
+      message_schema: request?.message_schema,
       moderation_dashboard_preferences:
         request?.moderation_dashboard_preferences,
       push_config: request?.push_config,
@@ -529,6 +530,7 @@ export class CommonApi {
       id: request?.id,
       push_provider: request?.push_provider,
       hardware_id: request?.hardware_id,
+      id_type: request?.id_type,
       push_provider_name: request?.push_provider_name,
       user_id: request?.user_id,
       voip_token: request?.voip_token,
@@ -553,6 +555,14 @@ export class CommonApi {
   ): Promise<StreamResponse<ExportUsersResponse>> {
     const body = {
       user_ids: request?.user_ids,
+      direction: request?.direction,
+      exclude_soft_deleted_channels: request?.exclude_soft_deleted_channels,
+      exclude_soft_deleted_messages: request?.exclude_soft_deleted_messages,
+      messages_from: request?.messages_from,
+      messages_to: request?.messages_to,
+      redact_ids: request?.redact_ids,
+      redact_salt: request?.redact_salt,
+      channel_cids: request?.channel_cids,
     };
 
     const response = await this.apiClient.sendRequest<ExportUsersResponse>(
