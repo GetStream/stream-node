@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.9](https://github.com/GetStream/stream-node/compare/v0.9.8...v0.9.9) (2026-12-10)
+
+
+### Features
+
+* **feeds:** add activity_copy_after to FollowRequest ([#429](https://github.com/GetStream/stream-node/issues/429)) ([c00f81e](https://github.com/GetStream/stream-node/commit/c00f81e6ff3064568f5a3141f842d56ff814f073))
+* regenerate OpenAPI clients from chat v241.41.3 ([#428](https://github.com/GetStream/stream-node/issues/428)) ([bf598f0](https://github.com/GetStream/stream-node/commit/bf598f086341b170c3ef8305b2e0f34074718e9b))
+
+
+### Bug Fixes
+
+* **security:** custom claims cannot override the user ID in user tokens [SEC-2525] ([#421](https://github.com/GetStream/stream-node/issues/421)) ([ac55b02](https://github.com/GetStream/stream-node/commit/ac55b0227737330dd0ed60c874abee1cf756dafc))
+
 ## [0.9.8](https://github.com/GetStream/stream-node/compare/v0.9.7...v0.9.8) (2026-11-26)
 
 
