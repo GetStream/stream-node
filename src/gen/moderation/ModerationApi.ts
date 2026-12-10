@@ -467,8 +467,10 @@ export class ModerationApi {
       ban_from_future_channels: request?.ban_from_future_channels,
       banned_by_id: request?.banned_by_id,
       channel_cid: request?.channel_cid,
+      channel_type: request?.channel_type,
       delete_messages: request?.delete_messages,
       delete_reactions: request?.delete_reactions,
+      feed_fid: request?.feed_fid,
       ip_ban: request?.ip_ban,
       reason: request?.reason,
       shadow: request?.shadow,
@@ -1676,6 +1678,8 @@ export class ModerationApi {
       channel_cid?: string;
       created_by?: string;
       remove_future_channels_ban?: boolean;
+      channel_type?: string;
+      feed_fid?: string;
     },
   ): Promise<StreamResponse<UnbanResponse>> {
     const queryParams = {
@@ -1683,6 +1687,8 @@ export class ModerationApi {
       channel_cid: request?.channel_cid,
       created_by: request?.created_by,
       remove_future_channels_ban: request?.remove_future_channels_ban,
+      channel_type: request?.channel_type,
+      feed_fid: request?.feed_fid,
     };
     const body = {
       unbanned_by_id: request?.unbanned_by_id,

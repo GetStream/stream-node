@@ -123,8 +123,12 @@ import {
   QueryCommentReactionsResponse,
   QueryCommentsRequest,
   QueryCommentsResponse,
+  QueryFeedBansRequest,
+  QueryFeedBansResponse,
   QueryFeedMembersRequest,
   QueryFeedMembersResponse,
+  QueryFeedsEngagementStatsRequest,
+  QueryFeedsEngagementStatsResponse,
   QueryFeedsReactionsRequest,
   QueryFeedsReactionsResponse,
   QueryFeedsRequest,
@@ -510,6 +514,7 @@ export class FeedsApi {
     };
     const body = {
       hide: request?.hide,
+      request_id: request?.request_id,
       show_less: request?.show_less,
       show_more: request?.show_more,
       user_id: request?.user_id,
@@ -704,10 +709,12 @@ export class FeedsApi {
     id: string;
     hard_delete?: boolean;
     delete_notification_activity?: boolean;
+    user_id?: string;
   }): Promise<StreamResponse<DeleteActivityResponse>> {
     const queryParams = {
       hard_delete: request?.hard_delete,
       delete_notification_activity: request?.delete_notification_activity,
+      user_id: request?.user_id,
     };
     const pathParams = {
       id: request?.id,
@@ -1386,10 +1393,12 @@ export class FeedsApi {
     id: string;
     hard_delete?: boolean;
     delete_notification_activity?: boolean;
+    user_id?: string;
   }): Promise<StreamResponse<DeleteCommentResponse>> {
     const queryParams = {
       hard_delete: request?.hard_delete,
       delete_notification_activity: request?.delete_notification_activity,
+      user_id: request?.user_id,
     };
     const pathParams = {
       id: request?.id,
@@ -2018,6 +2027,34 @@ export class FeedsApi {
     );
 
     decoders['PinActivityResponse']?.(response);
+
+    return response;
+  }
+
+  async queryFeedBans(
+    request: QueryFeedBansRequest & { feed_group_id: string; feed_id: string },
+  ): Promise<StreamResponse<QueryFeedBansResponse>> {
+    const pathParams = {
+      feed_group_id: request?.feed_group_id,
+      feed_id: request?.feed_id,
+    };
+    const body = {
+      include_expired: request?.include_expired,
+      limit: request?.limit,
+      next: request?.next,
+      prev: request?.prev,
+      target_user_id: request?.target_user_id,
+    };
+
+    const response = await this.apiClient.sendRequest<QueryFeedBansResponse>(
+      'POST',
+      '/api/v2/feeds/feed_groups/{feed_group_id}/feeds/{feed_id}/bans/query',
+      pathParams,
+      undefined,
+      body,
+    );
+
+    decoders['QueryFeedBansResponse']?.(response);
 
     return response;
   }
@@ -3181,6 +3218,7 @@ export class FeedsApi {
       policy: request?.policy,
       enabled: request?.enabled,
       feed_groups: request?.feed_groups,
+      filter_conditions: request?.filter_conditions,
     };
 
     const response =
@@ -3418,6 +3456,32 @@ export class FeedsApi {
       );
 
     decoders['PublishScheduledActivityNowResponse']?.(response);
+
+    return response;
+  }
+
+  async queryFeedsEngagementStats(
+    request: QueryFeedsEngagementStatsRequest,
+  ): Promise<StreamResponse<QueryFeedsEngagementStatsResponse>> {
+    const body = {
+      group_id: request?.group_id,
+      experiment_id: request?.experiment_id,
+      from: request?.from,
+      limit: request?.limit,
+      to: request?.to,
+      view_id: request?.view_id,
+    };
+
+    const response =
+      await this.apiClient.sendRequest<QueryFeedsEngagementStatsResponse>(
+        'POST',
+        '/api/v2/feeds/stats/engagement',
+        undefined,
+        undefined,
+        body,
+      );
+
+    decoders['QueryFeedsEngagementStatsResponse']?.(response);
 
     return response;
   }
