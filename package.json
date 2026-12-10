@@ -1,6 +1,6 @@
 {
   "name": "@stream-io/node-sdk",
-  "version": "0.9.8",
+  "version": "0.9.9",
   "description": "Official Node.js server-side SDK for Stream: Chat, Video, Activity Feeds and Moderation APIs",
   "keywords": [
     "stream",
