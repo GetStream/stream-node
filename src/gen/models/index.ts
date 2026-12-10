@@ -11840,7 +11840,7 @@ export interface FollowRequest {
    */
   target: string;
   /**
-   * Only activities created at or after this time are copied from the target feed when the follow is first materialized. Combined with activity_copy_limit, the later bound wins. Must be after 1970-01-01T00:00:00Z and not in the future. Applies to new follows only.
+   * Only activities created at or after this time are copied from the target feed when the follow is first materialized. An older activity that is later restored, re-tagged, given a new visibility or added to the target feed can still appear. Combined with activity_copy_limit, the later bound wins. Must be after 1970-01-01T00:00:00Z and not in the future. Applies to new follows only.
    */
   activity_copy_after?: Date | string;
   /**
