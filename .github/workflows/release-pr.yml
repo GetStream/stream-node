@@ -17,6 +17,9 @@ jobs:
     # is now opened by getstream-sdk-bot, like the other server-side SDKs. Its key lives only
     # in the sdk-bot environment, which deploys from main.
     environment: sdk-bot
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - name: Create GitHub App token
         id: app-token
@@ -28,5 +31,44 @@ jobs:
           permission-pull-requests: write
 
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: release
         with:
           token: ${{ steps.app-token.outputs.token }}
+
+  # Pilot of CHA-7859: a CycloneDX SBOM on the GitHub release. It must not hold up a release yet.
+  sbom:
+    name: Attach the SBOM
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    continue-on-error: true
+    runs-on: { group: github-public-amd64 }
+    permissions:
+      contents: write # upload the SBOM to the GitHub release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install Dependencies
+        run: yarn install --immutable
+
+      - name: Generate the SBOM
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          test "$(node -p 'require("./package.json").version')" = "${TAG#v}"
+          yarn dlx -q @cyclonedx/yarn-plugin-cyclonedx@3.4.0 --production --spec-version 1.6 --mc-type library \
+            --output-file "$RUNNER_TEMP/node-sdk-${TAG#v}.cdx.json"
+
+      - name: Upload the SBOM
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP/node-sdk-${TAG#v}.cdx.json" --repo "$GITHUB_REPOSITORY" --clobber
