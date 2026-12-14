@@ -35,7 +35,6 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
 
-  # Pilot of CHA-7859: a CycloneDX SBOM on the GitHub release. It must not hold up a release yet.
   sbom:
     name: Attach the SBOM
     needs: release-please
@@ -59,16 +58,18 @@ jobs:
       - name: Install Dependencies
         run: yarn install --immutable
 
-      - name: Generate the SBOM
+      - name: Check the version
         env:
           TAG: ${{ needs.release-please.outputs.tag_name }}
-        run: |
-          test "$(node -p 'require("./package.json").version')" = "${TAG#v}"
-          yarn dlx -q @cyclonedx/yarn-plugin-cyclonedx@3.4.0 --production --spec-version 1.6 --mc-type library \
-            --output-file "$RUNNER_TEMP/node-sdk-${TAG#v}.cdx.json"
+        run: test "$(node -p 'require("./package.json").version')" = "${TAG#v}"
+
+      - name: Generate the SBOM
+        id: sbom
+        uses: GetStream/stream-actions-js/sbom@eb117bdbdfd0561e62408684c2fd37b2aacfe866 # main
 
       - name: Upload the SBOM
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
-        run: gh release upload "$TAG" "$RUNNER_TEMP/node-sdk-${TAG#v}.cdx.json" --repo "$GITHUB_REPOSITORY" --clobber
+          SBOM: ${{ steps.sbom.outputs.directory }}
+        run: gh release upload "$TAG" "$SBOM"/*.cdx.json --repo "$GITHUB_REPOSITORY" --clobber
