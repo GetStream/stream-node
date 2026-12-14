@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestClient } from './create-test-client';
-import { StreamChannel } from '../../src/StreamChannel';
-import { StreamClient } from '../../src/StreamClient';
+import type { StreamChannel } from '../../src/StreamChannel';
+import type { StreamClient } from '../../src/StreamClient';
 import { randomUUID } from 'crypto';
 
 describe('messages API', () => {

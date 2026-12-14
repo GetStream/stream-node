@@ -9,8 +9,8 @@ import {
 import { CommonApi } from './gen/common/CommonApi';
 import { StreamVideoClient } from './StreamVideoClient';
 import { StreamChatClient } from './StreamChatClient';
-import { CallTokenPayload, UserTokenPayload } from './types';
-import {
+import type { CallTokenPayload, UserTokenPayload } from './types';
+import type {
   FileUploadRequest,
   ImageUploadRequest,
   QueryBannedUsersPayload,
@@ -19,7 +19,7 @@ import {
 import { StreamModerationClient } from './StreamModerationClient';
 import { ApiClient } from './ApiClient';
 import { StreamFeedsClient } from './StreamFeedsClient';
-import { File } from 'buffer';
+import type { File } from 'buffer';
 
 export interface StreamClientOptions {
   /**

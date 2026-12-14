@@ -5,8 +5,8 @@ import {
   describe,
   expect,
   it,
-  vi,
   type MockInstance,
+  vi,
 } from 'vitest';
 import { nsToMs } from '../../../../../index';
 import type { StreamClient } from '../../../../../index';

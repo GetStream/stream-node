@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { createTestClient } from './create-test-client';
-import { StreamClient } from '../../src/StreamClient';
-import { StreamCall } from '../../src/StreamCall';
-import { UserRequest } from '../../src/gen/models';
+import type { StreamClient } from '../../src/StreamClient';
+import type { StreamCall } from '../../src/StreamCall';
+import type { UserRequest } from '../../src/gen/models';
 
 // Skipping to avoid issues when tests run in parallel
 describe.skip('teams', () => {

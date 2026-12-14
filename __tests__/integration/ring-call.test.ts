@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createTestClient } from './create-test-client';
-import { StreamCall } from '../../src/StreamCall';
-import { StreamClient } from '../../src/StreamClient';
+import type { StreamCall } from '../../src/StreamCall';
+import type { StreamClient } from '../../src/StreamClient';
 import { randomUUID } from 'crypto';
 
 describe('ring call API', () => {

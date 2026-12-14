@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { createTestClient } from './create-test-client';
-import { StreamCall } from '../../src/StreamCall';
-import { StreamClient } from '../../src/StreamClient';
+import type { StreamCall } from '../../src/StreamCall';
+import type { StreamClient } from '../../src/StreamClient';
 import { OwnCapability } from '../../src/gen/models';
 
 describe('call members API', () => {

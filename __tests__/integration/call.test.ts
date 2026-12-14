@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { createTestClient } from './create-test-client';
-import { StreamCall } from '../../src/StreamCall';
-import { StreamClient } from '../../src/StreamClient';
+import type { StreamCall } from '../../src/StreamCall';
+import type { StreamClient } from '../../src/StreamClient';
 
 describe('call API', () => {
   let client: StreamClient;
@@ -207,13 +207,13 @@ describe('call API', () => {
   });
 
   it('generate SRT credentials', async () => {
-    const call = client.video.call('default', `call${randomUUID()}`);
-    await call.getOrCreate({
+    const srtCall = client.video.call('default', `call${randomUUID()}`);
+    await srtCall.getOrCreate({
       data: {
         created_by_id: 'john',
       },
     });
-    const creds = call.createSRTCredentials('john');
+    const creds = srtCall.createSRTCredentials('john');
 
     expect(creds).toBeDefined();
     expect(creds.address).toBeDefined();

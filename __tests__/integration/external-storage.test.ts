@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { createTestClient } from './create-test-client';
-import { StreamClient } from '../../src/StreamClient';
+import type { StreamClient } from '../../src/StreamClient';
 
 describe('external storage CRUD API', () => {
   let client: StreamClient;

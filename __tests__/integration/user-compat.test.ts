@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { createTestClient } from './create-test-client';
-import { StreamClient } from '../../src/StreamClient';
+import type { StreamClient } from '../../src/StreamClient';
 
 describe('user-video compatibility API', () => {
   let client: StreamClient;

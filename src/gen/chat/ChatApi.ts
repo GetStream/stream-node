@@ -1,5 +1,5 @@
-import { ApiClient, StreamResponse } from '../../gen-imports';
-import {
+import type { ApiClient, StreamResponse } from '../../gen-imports';
+import type {
   AddSegmentTargetsRequest,
   CastPollVoteRequest,
   ChannelBatchUpdateRequest,
@@ -105,10 +105,10 @@ import {
   QueryRemindersResponse,
   QueryScheduledMessagesRequest,
   QueryScheduledMessagesResponse,
-  QuerySegmentTargetsRequest,
-  QuerySegmentTargetsResponse,
   QuerySegmentsRequest,
   QuerySegmentsResponse,
+  QuerySegmentTargetsRequest,
+  QuerySegmentTargetsResponse,
   QueryTeamUsageStatsRequest,
   QueryTeamUsageStatsResponse,
   QueryThreadsRequest,

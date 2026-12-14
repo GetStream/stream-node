@@ -1,21 +1,8 @@
 {
+  "extends": "@stream-io/js-config/tsconfig/library-node.json",
   "compilerOptions": {
     "outDir": "./dist",
-    "module": "ES2022",
-    "target": "ES2022",
-    "lib": ["esnext"],
     "noEmitOnError": true,
-    "noImplicitAny": true,
-    "declaration": true,
-    "moduleResolution": "bundler",
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "strictNullChecks": true,
-    "sourceMap": true,
     "inlineSources": true
   },
   "include": ["./src", "index.ts"]

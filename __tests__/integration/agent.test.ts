@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { vi, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createTestClient } from './create-test-client.js';
 import { StreamClient } from '../../src/StreamClient.js';
 

@@ -1,7 +1,10 @@
 import { ChatApi } from './gen/chat/ChatApi';
-import { UploadChannelFileRequest, UploadChannelRequest } from './gen/models';
+import type {
+  UploadChannelFileRequest,
+  UploadChannelRequest,
+} from './gen/models';
 import { StreamChannel } from './StreamChannel';
-import { File } from 'buffer';
+import type { File } from 'buffer';
 
 export class StreamChatClient extends ChatApi {
   channel = (type: string, id?: string) => {
