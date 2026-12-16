@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.10](https://github.com/GetStream/stream-node/compare/v0.9.9...v0.9.10) (2026-12-16)
+
+
+### Features
+
+* add `refreshGuest` to renew a guest access token ([79e6f6d](https://github.com/GetStream/stream-node/commit/79e6f6d72b1383bb9a0bccb96a89125692852c45))
+* **chat:** add `exportMessages` to export an app's messages in a time window to CSV files ([79e6f6d](https://github.com/GetStream/stream-node/commit/79e6f6d72b1383bb9a0bccb96a89125692852c45))
+* **chat:** messages can reference Feeds collections with `collection_refs`, and reads return their current data in `collections` ([79e6f6d](https://github.com/GetStream/stream-node/commit/79e6f6d72b1383bb9a0bccb96a89125692852c45))
+* **chat:** retention policies accept the `old-messages-by-type` type ([79e6f6d](https://github.com/GetStream/stream-node/commit/79e6f6d72b1383bb9a0bccb96a89125692852c45))
+* **moderation:** add `queryNoraInsights`, `dismissNoraInsight`, `bulkDismissNoraInsights` and `markNoraInsightApplied` ([79e6f6d](https://github.com/GetStream/stream-node/commit/79e6f6d72b1383bb9a0bccb96a89125692852c45))
+
+
+### Bug Fixes
+
+* **moderation:** `AgentReviewResponse.status` lists only `done`, `failed` and `skipped`, the values the API returns ([79e6f6d](https://github.com/GetStream/stream-node/commit/79e6f6d72b1383bb9a0bccb96a89125692852c45))
+
 ## [0.9.9](https://github.com/GetStream/stream-node/compare/v0.9.8...v0.9.9) (2026-12-10)
 
 
