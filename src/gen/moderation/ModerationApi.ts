@@ -9,6 +9,8 @@ import {
   BulkActionAppealsResponse,
   BulkDeleteActionConfigRequest,
   BulkDeleteActionConfigResponse,
+  BulkDismissNoraInsightsRequest,
+  BulkDismissNoraInsightsResponse,
   BulkImageModerationRequest,
   BulkImageModerationResponse,
   BulkUpsertActionConfigRequest,
@@ -30,6 +32,7 @@ import {
   DeleteModerationRuleResponse,
   DeleteModerationTemplateResponse,
   DeleteQueueRequest,
+  DismissNoraInsightRequest,
   FlagItemResponse,
   FlagRequest,
   GetActionConfigResponse,
@@ -52,6 +55,7 @@ import {
   ModerationBanResponse,
   MuteRequest,
   MuteResponse,
+  NoraInsightCardResponse,
   PolicyTestRunResponse,
   PolicyTestSetListResponse,
   PolicyTestSetResponse,
@@ -72,6 +76,8 @@ import {
   QueryModerationLogsResponse,
   QueryModerationRulesRequest,
   QueryModerationRulesResponse,
+  QueryNoraInsightsRequest,
+  QueryNoraInsightsResponse,
   QueryReviewQueueRequest,
   QueryReviewQueueResponse,
   QueueResponse,
@@ -1213,6 +1219,99 @@ export class ModerationApi {
     return response;
   }
 
+  async queryNoraInsights(
+    request?: QueryNoraInsightsRequest,
+  ): Promise<StreamResponse<QueryNoraInsightsResponse>> {
+    const body = {
+      kind: request?.kind,
+      limit: request?.limit,
+      next: request?.next,
+      prev: request?.prev,
+      ids: request?.ids,
+      kinds: request?.kinds,
+      status: request?.status,
+    };
+
+    const response =
+      await this.apiClient.sendRequest<QueryNoraInsightsResponse>(
+        'POST',
+        '/api/v2/moderation/nora/insights',
+        undefined,
+        undefined,
+        body,
+      );
+
+    decoders['QueryNoraInsightsResponse']?.(response);
+
+    return response;
+  }
+
+  async bulkDismissNoraInsights(
+    request: BulkDismissNoraInsightsRequest,
+  ): Promise<StreamResponse<BulkDismissNoraInsightsResponse>> {
+    const body = {
+      ids: request?.ids,
+      never_again: request?.never_again,
+      reason: request?.reason,
+    };
+
+    const response =
+      await this.apiClient.sendRequest<BulkDismissNoraInsightsResponse>(
+        'POST',
+        '/api/v2/moderation/nora/insights/dismiss',
+        undefined,
+        undefined,
+        body,
+      );
+
+    decoders['BulkDismissNoraInsightsResponse']?.(response);
+
+    return response;
+  }
+
+  async markNoraInsightApplied(request: {
+    id: string;
+  }): Promise<StreamResponse<NoraInsightCardResponse>> {
+    const pathParams = {
+      id: request?.id,
+    };
+
+    const response = await this.apiClient.sendRequest<NoraInsightCardResponse>(
+      'POST',
+      '/api/v2/moderation/nora/insights/{id}/applied',
+      pathParams,
+      undefined,
+    );
+
+    decoders['NoraInsightCardResponse']?.(response);
+
+    return response;
+  }
+
+  async dismissNoraInsight(
+    request: DismissNoraInsightRequest & { id: string },
+  ): Promise<StreamResponse<NoraInsightCardResponse>> {
+    const pathParams = {
+      id: request?.id,
+    };
+    const body = {
+      never_again: request?.never_again,
+      reason: request?.reason,
+    };
+
+    const response = await this.apiClient.sendRequest<NoraInsightCardResponse>(
+      'POST',
+      '/api/v2/moderation/nora/insights/{id}/dismiss',
+      pathParams,
+      undefined,
+      body,
+    );
+
+    decoders['NoraInsightCardResponse']?.(response);
+
+    return response;
+  }
+
   async getPolicyTestRun(request: {
     id: string;
   }): Promise<StreamResponse<PolicyTestRunResponse>> {
@@ -1680,6 +1779,7 @@ export class ModerationApi {
       remove_future_channels_ban?: boolean;
       channel_type?: string;
       feed_fid?: string;
+      reason?: string;
     },
   ): Promise<StreamResponse<UnbanResponse>> {
     const queryParams = {
@@ -1689,6 +1789,7 @@ export class ModerationApi {
       remove_future_channels_ban: request?.remove_future_channels_ban,
       channel_type: request?.channel_type,
       feed_fid: request?.feed_fid,
+      reason: request?.reason,
     };
     const body = {
       unbanned_by_id: request?.unbanned_by_id,
