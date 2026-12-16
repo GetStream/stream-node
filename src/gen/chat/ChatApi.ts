@@ -39,6 +39,8 @@ import {
   EventResponse,
   ExportChannelsRequest,
   ExportChannelsResponse,
+  ExportMessagesRequest,
+  ExportMessagesResponse,
   ForkChannelRequest,
   ForkChannelResponse,
   ForkMessageIDsRequest,
@@ -1656,6 +1658,31 @@ export class ChatApi {
     return response;
   }
 
+  async exportMessages(
+    request: ExportMessagesRequest,
+  ): Promise<StreamResponse<ExportMessagesResponse>> {
+    const body = {
+      since: request?.since,
+      until: request?.until,
+      clear_deleted_message_text: request?.clear_deleted_message_text,
+      include_soft_deleted_channels: request?.include_soft_deleted_channels,
+      include_truncated_messages: request?.include_truncated_messages,
+      include_fields: request?.include_fields,
+    };
+
+    const response = await this.apiClient.sendRequest<ExportMessagesResponse>(
+      'POST',
+      '/api/v2/chat/export/messages',
+      undefined,
+      undefined,
+      body,
+    );
+
+    decoders['ExportMessagesResponse']?.(response);
+
+    return response;
+  }
+
   async exportChannels(
     request: ExportChannelsRequest,
   ): Promise<StreamResponse<ExportChannelsResponse>> {
@@ -1790,11 +1817,13 @@ export class ChatApi {
     hard?: boolean;
     deleted_by?: string;
     delete_for_me?: boolean;
+    unless_read?: boolean;
   }): Promise<StreamResponse<DeleteMessageResponse>> {
     const queryParams = {
       hard: request?.hard,
       deleted_by: request?.deleted_by,
       delete_for_me: request?.delete_for_me,
+      unless_read: request?.unless_read,
     };
     const pathParams = {
       id: request?.id,

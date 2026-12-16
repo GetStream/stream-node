@@ -1617,6 +1617,10 @@ export interface AgentFeedbackResponse {
    * Labels Nora matched on this review
    */
   labels: Array<string>;
+  /**
+   * What Nora concluded about the item in the corrected review
+   */
+  nora_verdict?: 'violation' | 'false_positive' | 'uncertain';
 }
 
 export interface AgentRecommendationPayload {
@@ -1661,6 +1665,14 @@ export interface AgentRecommendationResponse {
     | 'review';
 }
 
+export interface AgentReviewAgreementResponse {
+  agreed: number;
+  disagreed: number;
+  handled: number;
+  reversed: number;
+  reviewed: number;
+}
+
 export interface AgentReviewJudgmentResponse {
   /**
    * Why the agent matched this label
@@ -1686,13 +1698,13 @@ export interface AgentReviewResponse {
    */
   context_incomplete: boolean;
   /**
-   * When this review was recorded
+   * When this review was queued
    */
   created_at: TimestampNS;
   /**
    * Lifecycle status of the review
    */
-  status: 'pending' | 'processing' | 'done' | 'failed' | 'skipped';
+  status: 'done' | 'failed' | 'skipped';
   /**
    * Session id of the agent run that produced this review
    */
@@ -1706,9 +1718,25 @@ export interface AgentReviewResponse {
    */
   flag_assessment?: 'supported' | 'likely_false_positive' | 'uncertain';
   /**
+   * True when Nora saw the full context of the item. Set once the review is done
+   */
+  full_context?: boolean;
+  /**
    * Model route that produced this review
    */
   model_route?: string;
+  /**
+   * Whether the moderator who acted after the review agreed with Nora. Absent until a moderator acts
+   */
+  moderator_agreement?: 'agreed' | 'disagreed';
+  /**
+   * Whether the moderator’s decisive content action agrees with Nora’s verdict
+   */
+  moderator_verdict_agreement?: 'agreed' | 'disagreed';
+  /**
+   * What Nora did on the item. closed means Nora marked it reviewed
+   */
+  outcome?: 'recommended' | 'closed' | 'escalated' | 'stored';
   /**
    * Why Nora chose the recommended action
    */
@@ -1736,9 +1764,14 @@ export interface AgentReviewResponse {
    */
   summary?: string;
   /**
+   * What Nora concluded about the item. Set once the review is done
+   */
+  verdict?: 'violation' | 'false_positive' | 'uncertain';
+  /**
    * Per-label judgments, with the evidence the agent quoted
    */
   judgments?: Array<AgentReviewJudgmentResponse>;
+  skip_details?: NoraSkipDetailsResponse;
   /**
    * Token usage reported for this review
    */
@@ -1747,11 +1780,12 @@ export interface AgentReviewResponse {
 
 export interface AgentReviewSettingsPayload {
   /**
-   * The app's Accelerate agent config with role agent_moderator.
+   * Deprecated identifier kept for compatibility; it does not configure or enable Nora.
    */
   agent_config_id?: string;
   /**
-   * Minimum verdict confidence (0-1) for auto_act to apply an action. Defaults to 0.9.
+   * @deprecated
+   * Deprecated: Update App rejects auto_act_min_confidence with HTTP 400. Use min_confidence only on a review_queue task with when_sure set to close.
    */
   auto_act_min_confidence?: number;
   /**
@@ -1763,15 +1797,24 @@ export interface AgentReviewSettingsPayload {
    */
   context_messages?: number;
   /**
-   * Turns the agent reviewer on. It only runs when agent_config_id is set too.
+   * The most reviews per app per UTC day, all tasks together, at most 10000000. Review queue items and call rule fires are reviewed first; label results get an hourly share of what is left. Defaults to 100000.
+   */
+  daily_limit?: number;
+  /**
+   * Read-only. Derived from organization access, configuration and enabled tasks. Set individual tasks to pause or resume them.
    */
   enabled?: boolean;
   /**
-   * Maximum reviews in flight for the app. Defaults to 10, at most 100.
+   * Read only, on effective_agent_review: whether insights are available to the app, so the insights task can be turned on.
+   */
+  insights_available?: boolean;
+  /**
+   * Read-only Stream limit on concurrent reviews. Defaults to 10, at most 100.
    */
   max_concurrency?: number;
   /**
-   * approve_first records the verdict for a moderator to approve; auto_act applies it when its confidence reaches auto_act_min_confidence; export_only changes nothing on the review queue and only exports each verdict for evaluation. Defaults to approve_first.
+   * @deprecated
+   * Deprecated: Update App rejects mode with HTTP 400. Configure individual tasks instead.
    */
   mode?: 'approve_first' | 'auto_act' | 'export_only';
   /**
@@ -1779,17 +1822,28 @@ export interface AgentReviewSettingsPayload {
    */
   review_images?: boolean;
   /**
-   * Fraction (0-1) of checks reviewed with scope all_checks. Defaults to 1.
+   * @deprecated
+   * Deprecated: Update App rejects sample_rate with HTTP 400. Omit it. Stream manages sampling.
    */
   sample_rate?: number;
   /**
-   * Which checks are reviewed: flagged ones only, or all_checks sampled by sample_rate. Defaults to flagged.
+   * @deprecated
+   * Deprecated: Update App rejects scope with HTTP 400. Use tasks, policies and rule_ids instead.
    */
   scope?: 'flagged' | 'all_checks';
   /**
-   * Moderation rule IDs: only items flagged by one of these rules are reviewed, and items flagged only by other sources are left to moderators. Empty reviews every flagged item. Only used with scope flagged; at most 100.
+   * Policy keys whose review queue items, call rule fires and label results are reviewed, at most 50. Empty means every policy.
+   */
+  policies?: Array<string>;
+  /**
+   * Moderation rule IDs of the app, of any rule type, whose flagged review queue items and call rule fires are reviewed, at most 100. Empty means every rule. Label results are not filtered by rule.
    */
   rule_ids?: Array<string>;
+  /**
+   * What the agent reviewer does, at most one task per type. With no enabled review_queue task, review queue review is off.
+   */
+  tasks?: Array<AgentReviewTaskPayload>;
+  config?: NoraGuidancePayload;
 }
 
 export interface AgentReviewSummaryResponse {
@@ -1798,7 +1852,7 @@ export interface AgentReviewSummaryResponse {
    */
   confidence: number;
   /**
-   * pending, processing, done, failed, or skipped
+   * done, failed, or skipped
    */
   status: string;
   /**
@@ -1806,9 +1860,84 @@ export interface AgentReviewSummaryResponse {
    */
   flag_assessment?: string;
   /**
+   * True when Nora saw the full context of the item. Set once the review is done
+   */
+  full_context?: boolean;
+  /**
+   * Whether the moderator who acted after the review agreed with Nora. Absent until a moderator acts
+   */
+  moderator_agreement?: 'agreed' | 'disagreed';
+  /**
+   * Whether the moderator’s decisive content action agrees with Nora’s verdict
+   */
+  moderator_verdict_agreement?: 'agreed' | 'disagreed';
+  /**
+   * What Nora did on the item. closed means Nora marked it reviewed
+   */
+  outcome?: 'recommended' | 'closed' | 'escalated' | 'stored';
+  /**
    * The action Nora recommends. Set once the review is done
    */
   recommended_action?: string;
+  /**
+   * Why the review was skipped or failed. Set when status is skipped or failed
+   */
+  skip_reason?: string;
+  /**
+   * What Nora concluded about the item. Set once the review is done
+   */
+  verdict?: 'violation' | 'false_positive' | 'uncertain';
+  skip_details?: NoraSkipDetailsResponse;
+}
+
+export interface AgentReviewTaskPayload {
+  /**
+   * Turns the task on. Defaults to false for find_missed_violations and true for other task entries.
+   */
+  enabled?: boolean;
+  /**
+   * Only with when_sure close: the minimum verdict confidence (0-1) to close an item. Defaults to 0.9.
+   */
+  min_confidence?: number;
+  /**
+   * review_queue reviews flagged review queue items and call rule fires. find_missed_violations samples allowed Chat messages and flags possible missed violations for moderators. labels reviews stored label results the classifier flagged with an action other than keep, and label snapshot samples. insights finds patterns across Nora's reviews and suggests fixes, where insights are available to the app.
+   */
+  type?: 'review_queue' | 'find_missed_violations' | 'labels' | 'insights';
+  /**
+   * review_queue only. leave records each verdict as a recommendation for moderators. close marks an item reviewed at min_confidence or above only when the verdict clears a first-layer flag as a false positive (keep) or confirms a first-layer removal, and records or escalates the rest.
+   */
+  when_sure?: 'leave' | 'close';
+}
+
+export interface AgentReviewTaskStatusResponse {
+  /**
+   * Clean snapshot keeps in this task
+   */
+  clean: number;
+  /**
+   * Wrong first-layer flags in this task
+   */
+  false_positive: number;
+  /**
+   * Harmful snapshot keeps in this task
+   */
+  missed_harm: number;
+  /**
+   * Reviews of this task that finished in the last 7 days
+   */
+  reviewed: number;
+  /**
+   * The agent_review task
+   */
+  type: 'review_queue' | 'find_missed_violations' | 'labels' | 'insights';
+  /**
+   * Reviews needing moderator judgment in this task
+   */
+  uncertain: number;
+  /**
+   * Confirmed first-layer flags in this task
+   */
+  violation: number;
 }
 
 export interface AggregatedActivityResponse {
@@ -2331,6 +2460,16 @@ export interface ArrangeConfig {
   diversify?: DiversifyArrangeConfig;
 }
 
+export interface Assessment {
+  claim: string;
+  next_step: string;
+  outcome: string;
+  uncertainty: string;
+  evidence_ids: Array<string>;
+  urgency_basis?: string;
+  counterevidence_ids?: Array<string>;
+}
+
 export interface AsyncBulkImageModerationEvent {
   created_at: TimestampNS;
   finished_at: TimestampNS;
@@ -2381,6 +2520,17 @@ export interface AsyncExportLabelResultsEvent {
   started_at: TimestampNS;
   task_id: string;
   url: string;
+  custom: Record<string, any>;
+  type: string;
+  received_at?: TimestampNS;
+}
+
+export interface AsyncExportMessagesSuccessEvent {
+  created_at: TimestampNS;
+  finished_at: TimestampNS;
+  parts: number;
+  started_at: TimestampNS;
+  task_id: string;
   custom: Record<string, any>;
   type: string;
   received_at?: TimestampNS;
@@ -3483,6 +3633,29 @@ export interface BulkDeleteActionConfigResponse {
   duration: string;
 }
 
+export interface BulkDismissNoraInsightsRequest {
+  /**
+   * Insight card ids, at most 100
+   */
+  ids: Array<string>;
+  /**
+   * Never reopen these cards
+   */
+  never_again?: boolean;
+  /**
+   * Why the cards were dismissed, up to 500 characters. Nora reads it before writing a similar card
+   */
+  reason?: string;
+}
+
+export interface BulkDismissNoraInsightsResponse {
+  /**
+   * Open cards dismissed by this request
+   */
+  dismissed: number;
+  duration: string;
+}
+
 export interface BulkImageModerationRequest {
   /**
    * URL to CSV file containing image URLs to moderate
@@ -4484,6 +4657,7 @@ export interface CallSettingsRequest {
   screensharing?: ScreensharingSettingsRequest;
   session?: SessionSettingsRequest;
   thumbnails?: ThumbnailsSettingsRequest;
+  transcoding?: TranscodingSettingsRequest;
   transcription?: TranscriptionSettingsRequest;
   video?: VideoSettingsRequest;
 }
@@ -4516,6 +4690,10 @@ export interface CallSettingsResponse {
   screensharing: ScreensharingSettingsResponse;
   session: SessionSettingsResponse;
   thumbnails: ThumbnailsSettingsResponse;
+  /**
+   * TranscodingSettings is the payload for server-side WebRTC transcoding settings
+   */
+  transcoding: TranscodingSettingsResponse;
   transcription: TranscriptionSettingsResponse;
   video: VideoSettingsResponse;
   extra_opts?: Record<string, any>;
@@ -4532,6 +4710,22 @@ export interface CallStateResponseFields {
    * Represents a call
    */
   call: CallResponse;
+}
+
+export interface CallStatsListeningStream {
+  ssrc: number;
+  /**
+   * Estimated listening quality of this stream alone, 1-5. It covers the network and the receiver's jitter buffer only, not echo, noise, the microphone, the device or the delay.
+   */
+  estimated_listening_quality?: number;
+  /**
+   * Estimated mouth-to-ear delay of this stream in milliseconds, when the publisher's round trip time is known.
+   */
+  estimated_mouth_to_ear_ms?: number;
+  /**
+   * The session that published the stream, when known.
+   */
+  publisher_user_session_id?: string;
 }
 
 export interface CallStatsLocation {
@@ -4606,7 +4800,23 @@ export interface CallStatsParticipantCounts {
   cq_network_score?: number;
   cq_score?: number;
   cq_stable_pct?: number;
+  /**
+   * Listening-time-weighted mean of the users' estimated listening quality, 1-5. It covers the network and the receiver's jitter buffer only, not echo, noise, the microphone, the device or the delay.
+   */
+  estimated_listening_quality?: number;
   failed_join_attempts?: number;
+  /**
+   * Share (0-100) of the scored listening time made of time without audio, plus the received audio of users whose received audio as a whole was estimated below fair (3.6). It is not the share of time in which audio was below fair: a user whose audio was estimated fair or better overall adds only their time without audio.
+   */
+  listening_quality_below_fair_pct?: number;
+  /**
+   * Number of users whose estimated listening quality was below fair (3.6).
+   */
+  listening_quality_below_fair_users?: number;
+  /**
+   * Number of users with an estimated listening quality.
+   */
+  listening_quality_users?: number;
   max_freezes_duration_ms?: number;
   min_user_rating?: number;
   total_participant_duration?: number;
@@ -4627,10 +4837,22 @@ export interface CallStatsParticipantSession {
   current_sfu?: string;
   distance_to_sfu_kilometers?: number;
   ended_at?: TimestampNS;
+  /**
+   * Estimated listening quality of the audio this session received, on the 1-5 MOS scale. An estimate from the client's received-audio statistics (concealment and jitter-buffer delay), calibrated against a perceptual reference; time in which the session should have received audio and got none scores 1. It covers the network and the receiver's jitter buffer only, not echo, noise, the microphone, the device or the delay. Missing with less than 10 s of received audio.
+   */
+  estimated_listening_quality?: number;
+  /**
+   * Estimated delay from the publisher's microphone to this session's speaker, in milliseconds: half of each side's round trip to its SFU, the receiver's jitter-buffer delay and a fixed 30 ms. A lower bound: it leaves out the link between SFUs and the devices' own audio buffers.
+   */
+  estimated_mouth_to_ear_ms?: number;
   freezes_duration_ms?: number;
   ingress?: string;
   jitter_ms?: number;
   latency_ms?: number;
+  /**
+   * Seconds in which the session should have received audio and got none, scored as 1 in estimated_listening_quality.
+   */
+  listening_no_audio_seconds?: number;
   os?: string;
   publisher_type?: string;
   sdk?: string;
@@ -4639,6 +4861,10 @@ export interface CallStatsParticipantSession {
   unified_session_id?: string;
   webrtc_version?: string;
   cq_affected_by?: Array<string>;
+  /**
+   * Estimated listening quality per received audio stream, after the session has left.
+   */
+  listening_streams?: Array<CallStatsListeningStream>;
   location?: CallStatsLocation;
 }
 
@@ -5907,6 +6133,7 @@ export const ChannelOwnCapability = {
   FREEZE_CHANNEL: 'freeze-channel',
   JOIN_CHANNEL: 'join-channel',
   LEAVE_CHANNEL: 'leave-channel',
+  MARK_READ: 'mark-read',
   MUTE_CHANNEL: 'mute-channel',
   NOTIFY_CHANNEL: 'notify-channel',
   NOTIFY_GROUP: 'notify-group',
@@ -6136,6 +6363,10 @@ export interface ChannelRewoundEvent {
    * The team ID
    */
   team?: string;
+  /**
+   * The channel's merged hidden created_at ranges after the rewind, every earlier rewind's included, sorted by `from`, at most 100. `to` is always hidden, `from` only when `from_inclusive` is true. Ranges only grow and events can arrive out of order, so union them with the ranges already held
+   */
+  hidden_ranges?: Array<HiddenRangeResponse>;
   channel_custom?: Record<string, any>;
   user?: UserResponseCommonFields;
 }
@@ -6587,11 +6818,13 @@ export interface ChatMessageResponse {
   poll_id?: string;
   quoted_message_id?: string;
   show_in_channel?: boolean;
+  collection_refs?: Array<string>;
   mentioned_group_ids?: Array<string>;
   mentioned_groups?: Array<UserGroupResponse>;
   mentioned_roles?: Array<string>;
   own_marks?: Array<ChatOwnMarkResponse>;
   thread_participants?: Array<UserResponse>;
+  collections?: Record<string, EnrichedCollectionResponse>;
   /**
    * User response object
    */
@@ -9840,6 +10073,17 @@ export interface DeviceResponse {
   voip?: boolean;
 }
 
+export interface DismissNoraInsightRequest {
+  /**
+   * Never reopen this card
+   */
+  never_again?: boolean;
+  /**
+   * Why the card was dismissed, up to 500 characters. Nora reads it before writing a similar card
+   */
+  reason?: string;
+}
+
 export interface DiversifyArrangeConfig {
   /**
    * Decay strategy: per-repeat score multiplier, greater than 0 and less than 1. Defaults to 0.5
@@ -9906,6 +10150,10 @@ export interface DraftPayloadResponse {
    * Array of message attachments
    */
   attachments?: Array<Attachment>;
+  /**
+   * Feeds collections this message references, as name:id
+   */
+  collection_refs?: Array<string>;
   /**
    * List of mentioned users
    */
@@ -10457,6 +10705,44 @@ export interface ExportFeedsResponse {
   duration: string;
   /**
    * The task ID for the export task
+   */
+  task_id: string;
+}
+
+export interface ExportMessagesRequest {
+  /**
+   * Start of the export window (inclusive)
+   */
+  since: Date | string;
+  /**
+   * End of the export window (exclusive)
+   */
+  until: Date | string;
+  /**
+   * Set if deleted message text should be cleared
+   */
+  clear_deleted_message_text?: boolean;
+  /**
+   * Set if you want to include messages of deleted channels
+   */
+  include_soft_deleted_channels?: boolean;
+  /**
+   * Set if you want to include messages hidden by channel truncation
+   */
+  include_truncated_messages?: boolean;
+  /**
+   * Subset of message columns to include (defaults to a standard set)
+   */
+  include_fields?: Array<string>;
+}
+
+export interface ExportMessagesResponse {
+  /**
+   * Duration of the request in milliseconds
+   */
+  duration: string;
+  /**
+   * ID of the task to export messages
    */
   task_id: string;
 }
@@ -12283,19 +12569,56 @@ export interface GetAgentReviewStatusResponse {
    * Actions Nora took in the last 7 days
    */
   applied: number;
+  /**
+   * Label reviews in the last 7 days that Nora would have let through
+   */
+  clean: number;
   duration: string;
   /**
    * Items Nora escalated in the last 7 days
    */
   escalated: number;
   /**
+   * Reviews that failed permanently in the last 7 UTC days
+   */
+  failed: number;
+  /**
+   * Queue and call-fire reviews in the last 7 days that Nora called a false positive
+   */
+  false_positive: number;
+  /**
+   * Label reviews in the last 7 days that Nora called missed harm
+   */
+  missed_harm: number;
+  /**
+   * Distinct queue items Nora flagged from unflagged messages in the last 7 UTC days
+   */
+  possible_false_negatives: number;
+  /**
    * Reviews that finished in the last 7 days
    */
   reviewed: number;
   /**
+   * Reviews skipped without a verdict in the last 7 UTC days
+   */
+  skipped: number;
+  /**
+   * Queue and call-fire reviews in the last 7 days that Nora was not sure about
+   */
+  uncertain: number;
+  /**
+   * Queue and call-fire reviews in the last 7 days that Nora confirmed
+   */
+  violation: number;
+  /**
    * Why the latest review failed. Absent unless that review failed
    */
   last_error?: string;
+  /**
+   * Reviewed per agent_review task, one entry per task type. Absent while the agent reviewer is off
+   */
+  tasks?: Array<AgentReviewTaskStatusResponse>;
+  review_agreement?: AgentReviewAgreementResponse;
 }
 
 export interface GetAppealResponse {
@@ -12775,6 +13098,7 @@ export interface GetImportV2TaskResponse {
   state: number;
   updated_at: TimestampNS;
   settings: ImportV2TaskSettings;
+  validation_errors?: Array<ImportV2FileValidationErrors>;
   result?: Record<string, any>;
 }
 
@@ -12925,6 +13249,10 @@ export interface GetOrCreateCallResponse {
    * Represents a call
    */
   call: CallResponse;
+  /**
+   * The ring this request sent, when it had ring: true and a ring went out. Send it back as ring_id on join, accept and reject
+   */
+  ring_id?: string;
 }
 
 export interface GetOrCreateChannelDefaults {
@@ -13193,6 +13521,7 @@ export interface GetRetentionPolicyResponse {
   duration: string;
   policies: Array<RetentionPolicy>;
   channel_type_rules?: Array<ChannelTypeRuleResponse>;
+  old_messages_channel_type_rules?: Array<ChannelTypeRuleResponse>;
 }
 
 export interface GetRetentionPolicyRunsRequest {
@@ -13405,6 +13734,7 @@ export interface HLSSettings {
   auto_on: boolean;
   enabled: boolean;
   quality_tracks: Array<string>;
+  follow_recording?: boolean;
   layout?: LayoutSettings;
 }
 
@@ -13421,12 +13751,20 @@ export interface HLSSettingsRequest {
    * Whether HLS broadcasting is enabled
    */
   enabled?: boolean;
+  /**
+   * Whether HLS is the live version of the composite recording. When true, HLS renders with the recording's layout, starts and stops with the recording (a recording started in backstage starts HLS at go live), and cannot be started or stopped on its own. Requires auto_on false, broadcasting and HLS enabled, a video recording that is not disabled, and the highest quality track matching the recording quality
+   */
+  follow_recording?: boolean;
   layout?: LayoutSettingsRequest;
 }
 
 export interface HLSSettingsResponse {
   auto_on: boolean;
   enabled: boolean;
+  /**
+   * Whether HLS is the live version of the composite recording: it renders with the recording's layout and starts and stops with the recording
+   */
+  follow_recording: boolean;
   quality_tracks: Array<string>;
   layout: LayoutSettingsResponse;
 }
@@ -13437,6 +13775,21 @@ export interface HarmConfig {
   threshold?: number;
   action_sequences?: Array<ActionSequence>;
   harm_types?: Array<string>;
+}
+
+export interface HiddenRangeResponse {
+  /**
+   * Lower bound: the created_at of the message a rewind rewound to. Hidden only when `from_inclusive` is true
+   */
+  from: TimestampNS;
+  /**
+   * Whether a message created exactly at `from` is hidden too
+   */
+  from_inclusive: boolean;
+  /**
+   * Upper bound, always hidden: a message created after it is visible
+   */
+  to: TimestampNS;
 }
 
 export interface HideChannelRequest {
@@ -13608,6 +13961,25 @@ export interface ImportTaskHistory {
   prev_state: string;
 }
 
+export interface ImportV2FileValidationErrors {
+  /**
+   * Path of the file in the import source
+   */
+  file: string;
+  /**
+   * Validation of the file stopped early, or its failures were too many to summarise in full, so the file may hold more failing rows than total
+   */
+  stopped_early: boolean;
+  /**
+   * Number of failing rows recorded for the file
+   */
+  total: number;
+  /**
+   * One entry per distinct reason, in order of first failing line. At most 50 reasons are listed per import, so a file can have total > 0 and no entries
+   */
+  errors: Array<ImportV2ValidationError>;
+}
+
 export interface ImportV2TaskItem {
   app_pk: number;
   created_at: TimestampNS;
@@ -13616,6 +13988,7 @@ export interface ImportV2TaskItem {
   state: number;
   updated_at: TimestampNS;
   settings: ImportV2TaskSettings;
+  validation_errors?: Array<ImportV2FileValidationErrors>;
   result?: Record<string, any>;
 }
 
@@ -13636,6 +14009,25 @@ export interface ImportV2TaskSettingsS3 {
   bucket?: string;
   dir?: string;
   region?: string;
+}
+
+export interface ImportV2ValidationError {
+  /**
+   * Number of failures with this reason, including those not listed in lines
+   */
+  count: number;
+  /**
+   * Why the rows failed
+   */
+  reason: string;
+  /**
+   * 1-based file lines that failed with this reason, at most 100. Empty when the whole file failed
+   */
+  lines: Array<number>;
+  /**
+   * Type of the failing rows, e.g. user or activity. Empty when the whole file failed
+   */
+  item_type?: string;
 }
 
 export interface Incident {
@@ -14196,6 +14588,38 @@ export interface LabelResponse {
   phrase_list_ids?: Array<number>;
 }
 
+export interface LabelResultAgentReviewResponse {
+  /**
+   * labelled when the classifier flagged the content, snapshot when the result is a clean snapshot row the classifier let through
+   */
+  kind: 'labelled' | 'snapshot';
+  /**
+   * Only completed reviews appear. A done review has a verdict. Skipped and failed reviews have none.
+   */
+  status: 'done' | 'skipped' | 'failed';
+  /**
+   * Why the agent reviewer reached the verdict. It can quote or paraphrase the moderated content. Set once the review is done
+   */
+  reason?: string;
+  /**
+   * When the agent reviewer reached the verdict. Set once the review is done
+   */
+  reviewed_at?: TimestampNS;
+  /**
+   * Why the result was not reviewed. Set when status is skipped
+   */
+  skip_reason?: string;
+  /**
+   * Whether the content should have been flagged. violation and false_positive judge a labelled result, missed_harm and clean a snapshot result, uncertain either. Set once the review is done
+   */
+  verdict?:
+    'violation' | 'false_positive' | 'missed_harm' | 'clean' | 'uncertain';
+  /**
+   * Exact quotes from the moderated content that support the verdict. Set once the review is done
+   */
+  evidence?: Array<string>;
+}
+
 export interface LabelResultResponse {
   /**
    * Category
@@ -14255,6 +14679,7 @@ export interface LabelResultResponse {
    * Customer-supplied user identifier for the content author
    */
   user_id?: string;
+  agent_review?: LabelResultAgentReviewResponse;
 }
 
 export interface LabelThresholds {
@@ -15619,6 +16044,10 @@ export interface MessageRequest {
    */
   attachments?: Array<Attachment>;
   /**
+   * Feeds collections this message references, as name:id. Each is returned with its current data in the message's collections when the message is read. Max 10
+   */
+  collection_refs?: Array<string>;
+  /**
    * List of user group IDs to mention. Group members who are also channel members will receive push notifications. Max 10 groups
    */
   mentioned_group_ids?: Array<string>;
@@ -15762,6 +16191,10 @@ export interface MessageResponse {
    */
   show_in_channel?: boolean;
   /**
+   * Feeds collections this message references, as name:id
+   */
+  collection_refs?: Array<string>;
+  /**
    * List of user group IDs mentioned in the message. Group members who are also channel members will receive push notifications based on their push preferences. Max 10 groups
    */
   mentioned_group_ids?: Array<string>;
@@ -15781,6 +16214,10 @@ export interface MessageResponse {
    * List of users who participate in thread
    */
   thread_participants?: Array<UserResponse>;
+  /**
+   * The collections in collection_refs with their current data, keyed by reference. A reference that does not resolve has status notfound
+   */
+  collections?: Record<string, EnrichedCollectionResponse>;
   draft?: DraftResponse;
   /**
    * Object with translations. Key `language` contains the original language key. Other keys contain translations
@@ -16125,6 +16562,10 @@ export interface MessageWithChannelResponse {
    */
   show_in_channel?: boolean;
   /**
+   * Feeds collections this message references, as name:id
+   */
+  collection_refs?: Array<string>;
+  /**
    * List of user group IDs mentioned in the message. Group members who are also channel members will receive push notifications based on their push preferences. Max 10 groups
    */
   mentioned_group_ids?: Array<string>;
@@ -16144,6 +16585,10 @@ export interface MessageWithChannelResponse {
    * List of users who participate in thread
    */
   thread_participants?: Array<UserResponse>;
+  /**
+   * The collections in collection_refs with their current data, keyed by reference. A reference that does not resolve has status notfound
+   */
+  collections?: Record<string, EnrichedCollectionResponse>;
   /**
    * User response object
    */
@@ -16361,6 +16806,16 @@ export interface ModerationConfig {
   llm_config?: LLMConfig;
   velocity_filter_config?: VelocityFilterConfig;
   video_call_rule_config?: VideoCallRuleConfig;
+}
+
+export interface ModerationContextCaptionResponse {
+  content_id: string;
+  entity_creator_id: string;
+  published_at: TimestampNS;
+  received_at: TimestampNS;
+  text: string;
+  timestamp_source: string;
+  truncated?: boolean;
 }
 
 export interface ModerationCustomActionEvent {
@@ -16605,6 +17060,7 @@ export interface ModerationFlagResponse {
    * Content payload for moderation
    */
   moderation_payload?: ModerationPayloadResponse;
+  review_context?: ModerationReviewContextResponse;
   review_queue_item?: ReviewQueueItemResponse;
   /**
    * User response object
@@ -16790,6 +17246,17 @@ export interface ModerationResponse {
    * Toxicity score
    */
   toxic: number;
+}
+
+export interface ModerationReviewContextResponse {
+  available: boolean;
+  captured_at: TimestampNS;
+  cutoff_at: TimestampNS;
+  kind: string;
+  version: number;
+  captions: Array<ModerationContextCaptionResponse>;
+  reason?: string;
+  truncated?: boolean;
 }
 
 export interface ModerationRuleInfo {
@@ -17028,6 +17495,297 @@ export interface NoiseCancellationSettings {
    * Whether a call feature is available, disabled, or turned on automatically.
    */
   mode: FeatureActivationMode;
+}
+
+export interface NoraEvidence {
+  /**
+   * The card's strength: how many items it is based on
+   */
+  count: number;
+  /**
+   * Items with a moderator action matching the prior Nora recommendation
+   */
+  moderator_confirmed: number;
+  /**
+   * Items with a moderator action differing from the prior Nora recommendation
+   */
+  moderator_disagreed: number;
+  /**
+   * Up to 10 examples
+   */
+  items: Array<NoraEvidenceItem>;
+  /**
+   * Up to 2 figures the card shows
+   */
+  metrics: Array<NoraMetric>;
+  assessment_at?: TimestampNS;
+  assessment_count?: number;
+  assessment_hash?: string;
+  /**
+   * Days the items fall on
+   */
+  distinct_days?: number;
+  guidance_hash?: string;
+  /**
+   * No moderator decides these items
+   */
+  nora_only?: boolean;
+  policy_key?: string;
+  /**
+   * The write-up prompt the card was written with
+   */
+  prompt_version?: string;
+  /**
+   * Evidence team scope
+   */
+  team?: string;
+  /**
+   * Days the detector read
+   */
+  window_days?: number;
+  /**
+   * Exact source record IDs when the finding can enumerate them
+   */
+  affected_record_ids?: Array<string>;
+  /**
+   * Source references cited by the assessment
+   */
+  assessment_references?: Array<NoraEvidenceItem>;
+  /**
+   * The blocklist terms that matched most often
+   */
+  matched_terms?: Array<string>;
+  related_subjects?: Array<string>;
+  assessment?: Assessment;
+  link?: NoraLink;
+  /**
+   * The one concrete change a Nora insight card asks a moderator to make
+   */
+  proposal?: NoraProposal;
+  review_link?: NoraLink;
+  subject_link?: NoraLink;
+}
+
+export interface NoraEvidenceItem {
+  created_at: TimestampNS;
+  account_created_at?: TimestampNS;
+  author_id?: string;
+  channel_id?: string;
+  entity_type?: string;
+  label_result_id?: string;
+  native_message_id?: string;
+  reason?: string;
+  record_id?: string;
+  review_queue_item_id?: string;
+  role?: string;
+  text?: string;
+  time_basis?: string;
+  verdict?: string;
+}
+
+export interface NoraGuidancePayload {
+  instructions?: string;
+  skills?: Array<NoraSkillPayload>;
+}
+
+export interface NoraInsightCardResponse {
+  duration: string;
+  /**
+   * One Nora insight card
+   */
+  insight: NoraInsightResponse;
+}
+
+export interface NoraInsightEvent {
+  /**
+   * created or reopened
+   */
+  change: string;
+  created_at: TimestampNS;
+  /**
+   * The card id
+   */
+  insight_id: string;
+  /**
+   * suggestion, category_spike or user_finding
+   */
+  kind: string;
+  /**
+   * low, medium, high or critical
+   */
+  priority: string;
+  /**
+   * What Nora recommends
+   */
+  recommendation: string;
+  /**
+   * Who or what the card is about
+   */
+  subject_id: string;
+  /**
+   * user, rule, blocklist, label or policy
+   */
+  subject_type: string;
+  /**
+   * What the card says
+   */
+  summary: string;
+  /**
+   * One line
+   */
+  title: string;
+  custom: Record<string, any>;
+  type: string;
+  received_at?: TimestampNS;
+}
+
+export interface NoraInsightResponse {
+  /**
+   * What is wrong, in the policy's own terms
+   */
+  category: string;
+  /**
+   * When the card was first opened
+   */
+  created_at: TimestampNS;
+  /**
+   * Stable key of the card's subject
+   */
+  fingerprint: string;
+  /**
+   * Card id
+   */
+  id: string;
+  /**
+   * Detector kind that wrote the card
+   */
+  kind: string;
+  /**
+   * When a run last found the subject over the bar
+   */
+  last_seen_at: TimestampNS;
+  /**
+   * The card is never reopened
+   */
+  never_again: boolean;
+  /**
+   * How soon a person should look: low, medium, high or critical. Empty on a card written before priority existed
+   */
+  priority: '' | 'low' | 'medium' | 'high' | 'critical';
+  /**
+   * What Nora recommends
+   */
+  recommendation: string;
+  /**
+   * open, dismissed, applied or resolved
+   */
+  status: string;
+  /**
+   * User id, rule id, blocklist name, label or policy key
+   */
+  subject_id: string;
+  /**
+   * user, rule, blocklist, label or policy
+   */
+  subject_type: string;
+  /**
+   * Nora's explanation in plain words, one or two sentences
+   */
+  summary: string;
+  /**
+   * One line
+   */
+  title: string;
+  /**
+   * When the card last changed
+   */
+  updated_at: TimestampNS;
+  /**
+   * What a Nora insight card is based on and the change it proposes
+   */
+  evidence: NoraEvidence;
+  /**
+   * Why the card was dismissed
+   */
+  dismiss_reason?: string;
+  /**
+   * The Users queue item a user finding opened
+   */
+  review_queue_item_id?: string;
+}
+
+export interface NoraLink {
+  kind: string;
+  params?: Record<string, any>;
+}
+
+export interface NoraMetric {
+  label: string;
+  value: string;
+  hint?: string;
+}
+
+export interface NoraProposal {
+  /**
+   * What to change
+   */
+  change:
+    | 'add_instruction'
+    | 'remove_blocklist_terms'
+    | 'add_allowlist_terms'
+    | 'edit_rule'
+    | 'change_setting'
+    | 'change_label_action'
+    | 'add_policy_label'
+    | 'add_blocklist_terms'
+    | 'review_user'
+    | 'review_items';
+  /**
+   * One short sentence a moderator can follow
+   */
+  steps: string;
+  /**
+   * The exact name the change applies to: a blocklist name, rule name, label, policy key or user id
+   */
+  target: string;
+  /**
+   * The label's new action, for change_label_action
+   */
+  action?: string;
+  /**
+   * The setting's current value, for change_setting
+   */
+  from?: string;
+  /**
+   * The rule or blocklist setting to change, for change_setting
+   */
+  setting?: string;
+  /**
+   * The exact sentence to paste, for add_instruction, edit_rule and add_policy_label
+   */
+  text?: string;
+  /**
+   * The setting's new value, for change_setting
+   */
+  to?: string;
+  /**
+   * The exact words to add or remove, for remove_blocklist_terms, add_allowlist_terms and add_blocklist_terms
+   */
+  terms?: Array<string>;
+}
+
+export interface NoraSkillPayload {
+  content?: string;
+  name?: string;
+}
+
+export interface NoraSkipDetailsResponse {
+  skipped_at: TimestampNS;
+  age_seconds?: number;
+  daily_limit?: number;
+  flag_created_at?: TimestampNS;
+  max_age_seconds?: number;
+  queue_capacity?: number;
 }
 
 export interface NotificationComment {
@@ -17434,6 +18192,7 @@ export const OwnCapability = {
   STOP_RAW_RECORD_CALL: 'stop-raw-record-call',
   STOP_RECORD_CALL: 'stop-record-call',
   STOP_TRANSCRIPTION_CALL: 'stop-transcription-call',
+  TRANSCODE_CALL: 'transcode-call',
   UPDATE_CALL: 'update-call',
   UPDATE_CALL_MEMBER: 'update-call-member',
   UPDATE_CALL_PERMISSIONS: 'update-call-permissions',
@@ -20183,6 +20942,57 @@ export interface QueryModerationRulesResponse {
   prev?: string;
 }
 
+export interface QueryNoraInsightsRequest {
+  /**
+   * Only cards of this detector kind, such as user_finding, suggestion or category_spike. Do not set this together with kinds
+   */
+  kind?: string;
+  /**
+   * How many cards to return, 0 to 100. Defaults to 25
+   */
+  limit?: number;
+  /**
+   * Cursor for the next page
+   */
+  next?: string;
+  /**
+   * Cursor for the previous page
+   */
+  prev?: string;
+  /**
+   * Only these insight IDs, within this app and the enabled detector kinds
+   */
+  ids?: Array<string>;
+  /**
+   * Only cards of these detector kinds. Do not set this together with kind
+   */
+  kinds?: Array<string>;
+  /**
+   * Only cards in these statuses: open, dismissed, applied, resolved
+   */
+  status?: Array<string>;
+}
+
+export interface QueryNoraInsightsResponse {
+  duration: string;
+  /**
+   * Insight types this app can filter to, apart from user findings
+   */
+  available_kinds: Array<string>;
+  /**
+   * The cards of this page
+   */
+  insights: Array<NoraInsightResponse>;
+  /**
+   * Cursor for the next page. Absent on the last page
+   */
+  next?: string;
+  /**
+   * Cursor for the previous page. Absent on the first page
+   */
+  prev?: string;
+}
+
 export interface QueryPinnedActivitiesRequest {
   enrich_own_fields?: boolean;
   /**
@@ -21321,6 +22131,13 @@ export interface RecordSettingsResponse {
 
 export type RecordingType = 'composite' | 'individual' | 'raw';
 
+export interface RefreshGuestRequest {
+  /**
+   * Previous guest access token (may also be supplied in the Authorization header)
+   */
+  token?: string;
+}
+
 export interface RejectAppealRequestPayload {
   /**
    * Reason for rejecting the appeal
@@ -21699,6 +22516,54 @@ export interface RestoreUsersRequest {
 
 export type RestrictReplies = 'everyone' | 'people_i_follow' | 'nobody';
 
+export interface RetentionChannelsDeletedEvent {
+  /**
+   * Date/time of creation
+   */
+  created_at: TimestampNS;
+  /**
+   * The retention policy run that deleted the channels, e.g. inactive-channels or inactive-channels@type:messaging
+   */
+  policy: string;
+  /**
+   * The channels the batch deleted
+   */
+  channels: Array<RetentionDeletedChannel>;
+  custom: Record<string, any>;
+  /**
+   * The type of event: "retention.channels.deleted" in this case
+   */
+  type: string;
+  /**
+   * The channel type the run was limited to, set only for per-channel-type runs
+   */
+  channel_type?: string;
+  received_at?: TimestampNS;
+}
+
+export interface RetentionDeletedChannel {
+  /**
+   * The CID of the deleted channel
+   */
+  cid: string;
+  /**
+   * The ID of the deleted channel
+   */
+  id: string;
+  /**
+   * The number of members the channel had
+   */
+  member_count: number;
+  /**
+   * The type of the deleted channel
+   */
+  type: string;
+  /**
+   * IDs of the channel's members, at most 100; member_count gives the full count
+   */
+  member_ids: Array<string>;
+}
+
 export interface RetentionPolicy {
   app_pk: number;
   enabled_at: TimestampNS;
@@ -21707,7 +22572,10 @@ export interface RetentionPolicy {
 }
 
 export type RetentionPolicyType =
-  'old-messages' | 'inactive-channels' | 'inactive-channels-by-type';
+  | 'old-messages'
+  | 'inactive-channels'
+  | 'inactive-channels-by-type'
+  | 'old-messages-by-type';
 
 export interface RetentionRunResponse {
   app_pk: number;
@@ -22105,6 +22973,10 @@ export interface RingTargetResponse {
    * The dispatches of this ring to the target's devices
    */
   deliveries: Array<RingDeliveryResponse>;
+  /**
+   * When the target first joined the call naming this ring as its ring_id; empty when no join named it
+   */
+  joined_at?: TimestampNS;
 }
 
 export interface Role {
@@ -23059,6 +23931,10 @@ export interface ScheduledMessageContentResponse {
    */
   attachments?: Array<Attachment>;
   /**
+   * Feeds collections this message references, as name:id
+   */
+  collection_refs?: Array<string>;
+  /**
    * IDs of the user groups mentioned in the message
    */
   mentioned_group_ids?: Array<string>;
@@ -23304,7 +24180,7 @@ export interface SearchAllRequest {
    */
   messages_include_members?: boolean;
   /**
-   * Free-text search phrase, 1-80 characters after trimming whitespace. Required. Matched as a prefix of a user's name or username and of a channel's name, and as full-text against message text
+   * Free-text search phrase, 1-80 characters after trimming whitespace. Required. Matched as a prefix of a user's name and of a channel's name, and as full-text against message text
    */
   query?: string;
   /**
@@ -23348,7 +24224,7 @@ export interface SearchAllUsersSection {
    */
   next?: string;
   /**
-   * Users whose name or username starts with the query, in the same shape as the query users endpoint's results
+   * Users whose name starts with the query, in the same shape as the query users endpoint's results
    */
   users?: Array<FullUserResponse>;
   error?: SearchAllSectionError;
@@ -23458,6 +24334,7 @@ export interface SearchResultMessage {
   poll_id?: string;
   quoted_message_id?: string;
   show_in_channel?: boolean;
+  collection_refs?: Array<string>;
   mentioned_group_ids?: Array<string>;
   mentioned_groups?: Array<UserGroupResponse>;
   mentioned_roles?: Array<string>;
@@ -23467,6 +24344,7 @@ export interface SearchResultMessage {
    * Represents channel in chat
    */
   channel?: ChannelResponse;
+  collections?: Record<string, EnrichedCollectionResponse>;
   draft?: DraftResponse;
   i18n?: Record<string, string>;
   image_labels?: Record<string, Array<string>>;
@@ -24486,6 +25364,10 @@ export interface SubmitAgentFeedbackResponse {
    * Labels Nora matched on this review
    */
   labels: Array<string>;
+  /**
+   * What Nora concluded about the item in the corrected review
+   */
+  nora_verdict?: 'violation' | 'false_positive' | 'uncertain';
 }
 
 export interface SubmitModerationFeedbackItem {
@@ -25082,6 +25964,20 @@ export interface TrackActivityMetricsResponse {
 export interface TrackStatsResponse {
   duration_seconds: number;
   track_type: string;
+}
+
+export interface TranscodingSettingsRequest {
+  /**
+   * Server-side WebRTC transcoding mode. One of: available, disabled, auto-on
+   */
+  mode?: 'available' | 'disabled' | 'auto-on';
+}
+
+export interface TranscodingSettingsResponse {
+  /**
+   * the resolved server-side WebRTC transcoding mode for the call
+   */
+  mode: 'available' | 'disabled' | 'auto-on';
 }
 
 export interface TranscribeMessageResponse {
@@ -28725,6 +29621,8 @@ export type WHEvent =
   | ({ type: 'export.channels.success' } & AsyncExportChannelsEvent)
   | ({ type: 'export.label_results.error' } & AsyncExportErrorEvent)
   | ({ type: 'export.label_results.success' } & AsyncExportLabelResultsEvent)
+  | ({ type: 'export.messages.error' } & AsyncExportErrorEvent)
+  | ({ type: 'export.messages.success' } & AsyncExportMessagesSuccessEvent)
   | ({ type: 'export.moderation_logs.error' } & AsyncExportErrorEvent)
   | ({
       type: 'export.moderation_logs.success';
@@ -28806,6 +29704,7 @@ export type WHEvent =
       type: 'moderation.image_analysis.complete';
     } & ModerationImageAnalysisCompleteEvent)
   | ({ type: 'moderation.mark_reviewed' } & ModerationMarkReviewedEvent)
+  | ({ type: 'moderation.nora_insight' } & NoraInsightEvent)
   | ({
       type: 'moderation.text_analysis.complete';
     } & ModerationTextAnalysisCompleteEvent)
@@ -28829,6 +29728,7 @@ export type WHEvent =
   | ({ type: 'reminder.created' } & ReminderCreatedEvent)
   | ({ type: 'reminder.deleted' } & ReminderDeletedEvent)
   | ({ type: 'reminder.updated' } & ReminderUpdatedEvent)
+  | ({ type: 'retention.channels.deleted' } & RetentionChannelsDeletedEvent)
   | ({ type: 'review_queue_item.new' } & ReviewQueueItemNewEvent)
   | ({ type: 'review_queue_item.updated' } & ReviewQueueItemUpdatedEvent)
   | ({ type: 'scheduled_message.failed' } & ScheduledMessageFailedEvent)
