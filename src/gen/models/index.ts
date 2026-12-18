@@ -20058,13 +20058,25 @@ export interface QueryChannelsRequest {
    */
   message_limit?: number;
   /**
+   * Cursor returned as next by a previous cursor-paginated response; fetches the following page. Cannot be combined with prev or offset
+   */
+  next?: string;
+  /**
    * Channel pagination offset
    */
   offset?: number;
   /**
+   * Set to "cursor" to page with keyset cursors (next and prev) instead of offset. Passing next or prev implies it. Cannot be combined with offset
+   */
+  pagination?: string;
+  /**
    * ID of a predefined filter to use instead of filter_conditions
    */
   predefined_filter?: string;
+  /**
+   * Cursor returned as prev by a previous cursor-paginated response; fetches the preceding page. Cannot be combined with next or offset
+   */
+  prev?: string;
   /**
    * Whether to update channel state or not
    */
@@ -20102,6 +20114,14 @@ export interface QueryChannelsResponse {
    * List of channels
    */
   channels: Array<ChannelStateResponseFields>;
+  /**
+   * Cursor for the following page; absent on the last page. Only for cursor-paginated requests
+   */
+  next?: string;
+  /**
+   * Cursor for the preceding page; absent on the first page. Only for cursor-paginated requests
+   */
+  prev?: string;
   predefined_filter?: ParsedPredefinedFilterResponse;
 }
 
