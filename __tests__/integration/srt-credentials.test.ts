@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { describe, expect, it } from 'vitest';
-import { CallResponse } from '../../src/gen/models';
-import { StreamCall } from '../../src/StreamCall';
+import type { CallResponse } from '../../src/gen/models';
+import type { StreamCall } from '../../src/StreamCall';
 import { StreamClient } from '../../src/StreamClient';
 
 const apiKey = 'srt-test-key';

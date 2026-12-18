@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { createTestClient } from './create-test-client';
-import { StreamClient } from '../../src/StreamClient';
-import { CreateBlockListRequest } from '../../src/gen/models';
+import type { StreamClient } from '../../src/StreamClient';
+import type { CreateBlockListRequest } from '../../src/gen/models';
 
 describe('block lists CRUD API', () => {
   let client: StreamClient;

@@ -43,7 +43,7 @@
     "start": "vite build --watch",
     "build": "rm -rf dist && vite build && tsc --emitDeclarationOnly -p tsconfig.json",
     "generate:open-api": "./generate-openapi.sh",
-    "lint": "eslint src __tests__ index.ts",
+    "lint": "eslint --max-warnings 0 src __tests__ index.ts",
     "lint:fix": "eslint --fix src __tests__ index.ts",
     "prettier:fix": "prettier . --write",
     "lint:gen": "eslint --fix \"src/gen/**/*.ts\" && prettier \"src/gen/**/*.ts\" --write"
@@ -66,18 +66,15 @@
     "access": "public"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
+    "@stream-io/js-config": "^1.0.0",
     "@stream-io/openai-realtime-api": "~0.4.2",
     "@types/node": "^22.20.5",
     "dotenv": "^18.0.10",
     "eslint": "^10.14.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-unused-imports": "^4.4.1",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
     "prettier": "^3.9.10",
-    "typescript": "~6.0.3",
-    "typescript-eslint": "^8.72.2",
+    "typescript": "^6.0.3",
     "undici": "^7.30.2",
     "vite": "^8.3.8",
     "vitest": "~5.1.0"

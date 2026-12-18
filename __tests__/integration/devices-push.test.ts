@@ -1,8 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { createTestClient } from './create-test-client';
-import { StreamClient } from '../../src/StreamClient';
-import { CreateDeviceRequest, PushProviderRequest } from '../../src/gen/models';
+import type { StreamClient } from '../../src/StreamClient';
+import type {
+  CreateDeviceRequest,
+  PushProviderRequest,
+} from '../../src/gen/models';
 
 describe('devices and push', () => {
   let client: StreamClient;

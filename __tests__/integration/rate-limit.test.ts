@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createTestClient } from './create-test-client';
-import { StreamClient } from '../../src/StreamClient';
-import { StreamError } from '../../src/types';
+import type { StreamClient } from '../../src/StreamClient';
+import type { StreamError } from '../../src/types';
 
 describe('rate limit', () => {
   let client: StreamClient;

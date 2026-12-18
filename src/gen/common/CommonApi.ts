@@ -1,5 +1,5 @@
-import { ApiClient, StreamResponse } from '../../gen-imports';
-import {
+import type { ApiClient, StreamResponse } from '../../gen-imports';
+import type {
   AddUserGroupMembersRequest,
   AddUserGroupMembersResponse,
   BlockUsersRequest,
@@ -50,8 +50,8 @@ import {
   FileUploadRequest,
   FileUploadResponse,
   GetApplicationResponse,
-  GetBlockListResponse,
   GetBlockedUsersResponse,
+  GetBlockListResponse,
   GetCustomPermissionResponse,
   GetExternalStorageResponse,
   GetHookEventsResponse,
@@ -69,8 +69,8 @@ import {
   ListBlockListResponse,
   ListDevicesResponse,
   ListExternalStorageResponse,
-  ListImportV2TasksResponse,
   ListImportsResponse,
+  ListImportV2TasksResponse,
   ListPermissionsResponse,
   ListPushProvidersResponse,
   ListRolesResponse,
@@ -80,9 +80,9 @@ import {
   PollResponse,
   PollVotesResponse,
   PushProviderName,
-  QueryPollVotesRequest,
   QueryPollsRequest,
   QueryPollsResponse,
+  QueryPollVotesRequest,
   QueryUsersPayload,
   QueryUsersResponse,
   ReactivateUserRequest,
