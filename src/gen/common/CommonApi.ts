@@ -89,6 +89,7 @@ import type {
   ReactivateUserResponse,
   ReactivateUsersRequest,
   ReactivateUsersResponse,
+  RefreshGuestRequest,
   RemoveUserGroupMembersRequest,
   RemoveUserGroupMembersResponse,
   Response,
@@ -700,6 +701,26 @@ export class CommonApi {
     const response = await this.apiClient.sendRequest<CreateGuestResponse>(
       'POST',
       '/api/v2/guest',
+      undefined,
+      undefined,
+      body,
+    );
+
+    decoders['CreateGuestResponse']?.(response);
+
+    return response;
+  }
+
+  async refreshGuest(
+    request?: RefreshGuestRequest,
+  ): Promise<StreamResponse<CreateGuestResponse>> {
+    const body = {
+      token: request?.token,
+    };
+
+    const response = await this.apiClient.sendRequest<CreateGuestResponse>(
+      'POST',
+      '/api/v2/guest/refresh',
       undefined,
       undefined,
       body,
