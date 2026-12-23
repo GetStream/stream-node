@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.11](https://github.com/GetStream/stream-node/compare/v0.9.10...v0.9.11) (2026-12-18)
+
+
+### Features
+
+* regenerate OpenAPI clients from openapi-v242.3.0 ([#437](https://github.com/GetStream/stream-node/issues/437)) ([ec5c8f8](https://github.com/GetStream/stream-node/commit/ec5c8f866d5c20afaff9341c14672ad00e5f1d24))
+
 ## [0.9.10](https://github.com/GetStream/stream-node/compare/v0.9.9...v0.9.10) (2026-12-16)
 
 
