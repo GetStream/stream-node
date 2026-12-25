@@ -2091,7 +2091,13 @@ export class FeedsApi {
   async getFeedCounts(request: {
     feed_group_id: string;
     feed_id: string;
+    include_visible_activity_count?: boolean;
+    user_id?: string;
   }): Promise<StreamResponse<GetFeedCountsResponse>> {
+    const queryParams = {
+      include_visible_activity_count: request?.include_visible_activity_count,
+      user_id: request?.user_id,
+    };
     const pathParams = {
       feed_group_id: request?.feed_group_id,
       feed_id: request?.feed_id,
@@ -2101,7 +2107,7 @@ export class FeedsApi {
       'GET',
       '/api/v2/feeds/feed_groups/{feed_group_id}/feeds/{feed_id}/counts',
       pathParams,
-      undefined,
+      queryParams,
     );
 
     decoders['GetFeedCountsResponse']?.(response);

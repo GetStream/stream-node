@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.12](https://github.com/GetStream/stream-node/compare/v0.9.11...v0.9.12) (2026-12-24)
+
+
+### Features
+
+* Add visible_activity_count to feed responses and getFeedCounts ([#440](https://github.com/GetStream/stream-node/issues/440)) ([b4221f7](https://github.com/GetStream/stream-node/commit/b4221f7fb467291ca20d91570812864609be4d3c))
+
 ## [0.9.11](https://github.com/GetStream/stream-node/compare/v0.9.10...v0.9.11) (2026-12-18)
 
 
