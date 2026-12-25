@@ -1,12 +1,12 @@
 import { ChannelApi } from './gen/chat/ChannelApi';
-import {
+import type {
   ChannelGetOrCreateRequest,
   QueryMembersPayload,
   UploadChannelFileRequest,
   UploadChannelRequest,
 } from './gen/models';
-import { OmitTypeId } from './types';
-import { File } from 'buffer';
+import type { OmitTypeId } from './types';
+import type { File } from 'buffer';
 
 export class StreamChannel extends ChannelApi {
   get cid() {

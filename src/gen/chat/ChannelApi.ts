@@ -1,5 +1,5 @@
-import { StreamResponse, ChatApi } from '../../gen-imports';
-import {
+import type { ChatApi, StreamResponse } from '../../gen-imports';
+import type {
   ChannelGetOrCreateRequest,
   ChannelStateResponse,
   CreateDraftRequest,

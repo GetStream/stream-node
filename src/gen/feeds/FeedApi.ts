@@ -1,5 +1,5 @@
-import { StreamResponse, FeedsApi } from '../../gen-imports';
-import {
+import type { FeedsApi, StreamResponse } from '../../gen-imports';
+import type {
   AcceptFeedMemberInviteRequest,
   AcceptFeedMemberInviteResponse,
   ChangeFeedVisibilityRequest,

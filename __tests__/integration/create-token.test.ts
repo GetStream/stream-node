@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import jwt from 'jsonwebtoken';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { StreamClient } from '../../src/StreamClient';
+import type { StreamClient } from '../../src/StreamClient';
 import { createTestClient } from './create-test-client';
 
 const secret = process.env.STREAM_SECRET!;

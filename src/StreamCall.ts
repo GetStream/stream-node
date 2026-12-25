@@ -1,12 +1,12 @@
-import { VideoApi } from './gen-imports';
-import {
+import type { VideoApi } from './gen-imports';
+import type {
   CallResponse,
   GetOrCreateCallRequest,
   QueryCallMembersRequest,
 } from './gen/models';
 import { CallApi } from './gen/video/CallApi';
-import { StreamClient } from './StreamClient';
-import { OmitTypeId } from './types';
+import type { StreamClient } from './StreamClient';
+import type { OmitTypeId } from './types';
 
 export class StreamCall extends CallApi {
   data?: CallResponse;

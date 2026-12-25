@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
-import { ApiConfig, RequestMetadata, StreamError } from './types';
-import { APIError } from './gen/models';
+import type { ApiConfig, RequestMetadata } from './types';
+import { StreamError } from './types';
+import type { APIError } from './gen/models';
 import { getRateLimitFromResponseHeader } from './utils/rate-limit';
 import { isScalar, stringifyArrayParam } from './utils/query-params';
 

@@ -1,9 +1,11 @@
-import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
-import { AddressInfo } from 'net';
+import type { IncomingMessage, Server, ServerResponse } from 'http';
+import { createServer } from 'http';
+import type { AddressInfo } from 'net';
 import { Agent } from 'undici';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../src/ApiClient';
-import { ApiConfig, StreamError } from '../../src/types';
+import type { ApiConfig } from '../../src/types';
+import { StreamError } from '../../src/types';
 
 const createApiClient = (config: Partial<ApiConfig> = {}) =>
   new ApiClient({

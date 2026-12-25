@@ -1,5 +1,5 @@
-import { StreamResponse, VideoApi } from '../../gen-imports';
-import {
+import type { StreamResponse, VideoApi } from '../../gen-imports';
+import type {
   BlockUserRequest,
   BlockUserResponse,
   CollectUserFeedbackRequest,
@@ -39,10 +39,10 @@ import {
   StartFrameRecordingRequest,
   StartFrameRecordingResponse,
   StartHLSBroadcastingResponse,
-  StartRTMPBroadcastsRequest,
-  StartRTMPBroadcastsResponse,
   StartRecordingRequest,
   StartRecordingResponse,
+  StartRTMPBroadcastsRequest,
+  StartRTMPBroadcastsResponse,
   StartTranscriptionRequest,
   StartTranscriptionResponse,
   StopAllRTMPBroadcastsResponse,
@@ -52,10 +52,10 @@ import {
   StopHLSBroadcastingResponse,
   StopLiveRequest,
   StopLiveResponse,
-  StopRTMPBroadcastsRequest,
-  StopRTMPBroadcastsResponse,
   StopRecordingRequest,
   StopRecordingResponse,
+  StopRTMPBroadcastsRequest,
+  StopRTMPBroadcastsResponse,
   StopTranscriptionRequest,
   StopTranscriptionResponse,
   UnblockUserRequest,

@@ -1,8 +1,11 @@
-import { ApiClient } from './ApiClient';
+import type { ApiClient } from './ApiClient';
 import { VideoApi } from './gen/video/VideoApi';
 import { StreamCall } from './StreamCall';
 import type { StreamClient } from './StreamClient';
 
+// The emitted .d.ts keeps @ts-ignore for consumers without the optional peer dependency
+// (@ts-expect-error would fail for consumers who have it installed).
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
 /** @ts-ignore Optional dependency */
 import type {
   createRealtimeClient,

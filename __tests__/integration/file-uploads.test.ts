@@ -1,8 +1,8 @@
-import { beforeAll, describe, it, expect } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { createTestClient } from './create-test-client';
-import { StreamClient } from '../../src/StreamClient';
-import { StreamChannel } from '../../src/StreamChannel';
+import type { StreamClient } from '../../src/StreamClient';
+import type { StreamChannel } from '../../src/StreamChannel';
 import fs from 'fs';
 import path from 'path';
 import { File } from 'buffer';

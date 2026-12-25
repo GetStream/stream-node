@@ -1,5 +1,5 @@
 import { FeedsApi } from './gen/feeds/FeedsApi';
-import {
+import type {
   AddReactionRequest,
   FollowBatchRequest,
   QueryFeedsRequest,

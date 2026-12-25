@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { createTestClient } from './create-test-client';
-import { StreamClient } from '../../src/StreamClient';
-import { CreateRoleRequest, OwnCapability } from '../../src/gen/models';
+import type { StreamClient } from '../../src/StreamClient';
+import type { CreateRoleRequest } from '../../src/gen/models';
+import { OwnCapability } from '../../src/gen/models';
 
 describe('permissions and app settings API', () => {
   let client: StreamClient;

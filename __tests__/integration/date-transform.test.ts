@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { createTestClient } from './create-test-client';
-import { StreamClient } from '../../src/StreamClient';
-import { UserRequest } from '../../src/gen/models';
+import type { StreamClient } from '../../src/StreamClient';
+import type { UserRequest } from '../../src/gen/models';
 import { nsToDate, nsToMs } from '../../src/utils/time';
 
 describe('dates on responses', () => {
